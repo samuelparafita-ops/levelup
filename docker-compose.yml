@@ -1,3 +1,4 @@
+# Plain Docker Compose deploy (Easypanel users: see docs/deploy-easypanel.md instead).
 services:
   lifequest:
     build: .
@@ -7,7 +8,7 @@ services:
     environment:
       LIFEQUEST_PASSWORD: ${LIFEQUEST_PASSWORD:?set LIFEQUEST_PASSWORD in .env}
       LIFEQUEST_SECRET: ${LIFEQUEST_SECRET:-}
-      LIFEQUEST_TZ: Europe/Madrid
       LIFEQUEST_SECURE_COOKIE: "1"
+      LIFEQUEST_BACKUP_KEEP: ${LIFEQUEST_BACKUP_KEEP:-30}
     volumes:
       - ./data:/data

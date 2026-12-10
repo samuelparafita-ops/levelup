@@ -6,7 +6,7 @@ import hmac
 import json
 import os
 import sqlite3
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -17,13 +17,15 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import game
+from . import api_v2, game
 
 DB_PATH = os.environ.get("LIFEQUEST_DB", str(Path(__file__).resolve().parent.parent / "data" / "lifequest.db"))
 PASSWORD = os.environ.get("LIFEQUEST_PASSWORD", "")
 SECRET = os.environ.get("LIFEQUEST_SECRET", "") or hashlib.sha256(("lq:" + PASSWORD).encode()).hexdigest()
 TZ = ZoneInfo(os.environ.get("LIFEQUEST_TZ", "Europe/Madrid"))
 STATIC = Path(__file__).resolve().parent / "static"
+if os.environ.get("LIFEQUEST_REQUIRE_PASSWORD", "0") == "1" and not PASSWORD:
+    raise RuntimeError("LIFEQUEST_PASSWORD is not set. Set it in the environment before deploying.")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS areas (
@@ -109,8 +111,16 @@ def require_auth(request: Request) -> None:
         raise HTTPException(401, "Login required")
 
 
-app = FastAPI(title="LifeQuest")
+@asynccontextmanager
+async def lifespan(_app):
+    api_v2.start_backups()
+    yield
+    api_v2.stop_backups()
+
+
+app = FastAPI(title="LifeQuest", lifespan=lifespan)
 init_db()
+app.include_router(api_v2.router, dependencies=[Depends(require_auth)])
 
 
 class LoginIn(BaseModel):
@@ -626,6 +636,11 @@ def load_starter():
 
 @app.get("/api/health")
 def health():
+    """Liveness check for Docker / Easypanel. No auth, no data in the response."""
+    try:
+        api_v2.store.schema_version()
+    except Exception:
+        raise HTTPException(503, "Store unavailable")
     return {"ok": True}
 
 

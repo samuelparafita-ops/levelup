@@ -21,14 +21,18 @@ Self-hosted web app (FastAPI + SQLite, no build step). Works on phone and deskto
     pip install -r requirements.txt
     uvicorn app.main:app --reload     # http://localhost:8000
 
-## Deploy on a VPS (Docker)
+## Deploy on Easypanel
+See [docs/deploy-easypanel.md](docs/deploy-easypanel.md): GitHub source, Dockerfile build, a volume at `/data`,
+three env vars, done. It also covers backups, restore and the v2 storage API.
+
+## Deploy on a VPS (plain Docker)
     git clone <this repo> lifequest && cd lifequest
     echo "LIFEQUEST_PASSWORD=choose-a-strong-password" > .env
     echo "LIFEQUEST_SECRET=$(openssl rand -hex 32)" >> .env
     docker compose up -d --build
 
 The app listens on 127.0.0.1:8000. Put Caddy in front for HTTPS (see `Caddyfile.example`).
-Data lives in `./data/lifequest.db`; back that file up.
+Data lives in `./data/` (`lifequest-v2.db` is the v2 event log, `backups/` holds daily copies).
 
 ### Settings (env vars)
 | Var | Default | Meaning |
@@ -38,6 +42,12 @@ Data lives in `./data/lifequest.db`; back that file up.
 | LIFEQUEST_TZ | Europe/Madrid | Day/week boundaries for quests and streaks |
 | LIFEQUEST_DB | data/lifequest.db | SQLite path |
 | LIFEQUEST_SECURE_COOKIE | 0 | Set 1 when served over HTTPS |
+| LIFEQUEST_DATA_DIR | data | Folder for the v2 store and backups (`/data` in Docker) |
+| LIFEQUEST_STORE_DB | DATA_DIR/lifequest-v2.db | v2 event-log SQLite path |
+| LIFEQUEST_BACKUP_DIR | DATA_DIR/backups | Automatic backup folder |
+| LIFEQUEST_BACKUP_KEEP | 30 | Backups kept (0 = off) |
+| LIFEQUEST_BACKUP_EVERY_HOURS | 24 | Backup interval |
+| LIFEQUEST_REQUIRE_PASSWORD | 0 (1 in Docker) | Refuse to start without LIFEQUEST_PASSWORD |
 
 ## API
 All features are available as JSON under `/api` (see `/docs`), so scripts or Claude can log actions too.
