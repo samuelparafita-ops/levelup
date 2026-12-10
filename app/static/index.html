@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1020">
+<link rel="manifest" href="/static/manifest.json">
+<title>LifeQuest</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="login" class="hidden">
+  <form id="loginForm" class="card login">
+    <h1>⚔️ LifeQuest</h1>
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn primary">Enter</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="hero">
+      <div class="lvl-badge"><span id="ovLevel">0</span><small>LVL</small></div>
+      <div class="hero-info">
+        <div class="hero-title">Overall level</div>
+        <div class="hero-stats">
+          <span>🔥 <b id="streak">0</b> day streak</span>
+          <span>Today <b id="xpToday">0</b> XP</span>
+          <span>Week <b id="xpWeek">0</b> XP</span>
+        </div>
+      </div>
+    </div>
+    <nav id="tabs">
+      <button data-tab="home" class="active">🏠 Home</button>
+      <button data-tab="log">➕ Log</button>
+      <button data-tab="quests">⚔️ Quests</button>
+      <button data-tab="milestones">🏆 Milestones</button>
+      <button data-tab="assess">📋 Assess</button>
+      <button data-tab="setup">⚙️ Setup</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-home" class="tab">
+      <div id="emptyState" class="card hidden">
+        <h2>Welcome, adventurer</h2>
+        <p>Start by creating the areas of life you want to level up. You can load four starter areas
+          (Work &amp; Consistency, Skills, Physique, Relationships) with example XP actions, then add your
+          level 0 and level 100 metrics in <b>Setup</b> and take the assessment.</p>
+        <button class="btn primary" id="starterBtn">Load starter areas</button>
+      </div>
+      <div id="areaCards" class="grid"></div>
+      <h3>Today's quests</h3>
+      <div id="homeQuests"></div>
+      <h3>Recent activity</h3>
+      <ul id="events" class="events"></ul>
+    </section>
+
+    <section id="tab-log" class="tab hidden">
+      <div id="logAreas"></div>
+      <details class="card">
+        <summary>Custom entry</summary>
+        <form id="customLog" class="form">
+          <select name="area_id" class="areaSelect" required></select>
+          <input name="title" placeholder="What did you do?" required>
+          <input name="xp" type="number" placeholder="XP (negative for bad)" required>
+          <button class="btn primary">Log it</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="tab-quests" class="tab hidden">
+      <div id="questList"></div>
+      <details class="card">
+        <summary>New quest</summary>
+        <form id="questForm" class="form">
+          <input name="title" placeholder="Quest title" required>
+          <input name="description" placeholder="Description (optional)">
+          <select name="area_id" class="areaSelect"></select>
+          <select name="recurrence">
+            <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="once">One-off</option>
+          </select>
+          <label>Reward XP <input name="xp_reward" type="number" value="50"></label>
+          <label>Penalty XP if failed <input name="xp_penalty" type="number" value="0"></label>
+          <label>Due date (one-off) <input name="due_date" type="date"></label>
+          <button class="btn primary">Create quest</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="tab-milestones" class="tab hidden">
+      <div id="milestoneList"></div>
+      <details class="card">
+        <summary>New milestone</summary>
+        <form id="milestoneForm" class="form">
+          <input name="title" placeholder="Milestone (e.g. Bench 100 kg)" required>
+          <input name="description" placeholder="Description (optional)">
+          <select name="area_id" class="areaSelect" id="msArea"></select>
+          <label>Unlocks at area level <input name="target_level" type="number" min="1" max="100" placeholder="optional"></label>
+          <label>…or when metric reaches
+            <select name="metric_id" id="msMetric"><option value="">(none)</option></select>
+          </label>
+          <input name="target_value" type="number" step="any" placeholder="metric target value">
+          <label>Reward XP <input name="xp_reward" type="number" value="200"></label>
+          <button class="btn primary">Create milestone</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="tab-assess" class="tab hidden">
+      <p class="muted">Enter your current value for each metric. Each one is scored on the line between your
+        level 0 and level 100 values, and the area level is the weighted average. Your first assessment
+        sets your starting level. Later you can either <b>recalibrate</b> (game level jumps to the measured level) or
+        just <b>record</b> it to compare against your XP level.</p>
+      <div id="assessForms"></div>
+      <h3>Assessment history</h3>
+      <div id="assessHistory"></div>
+    </section>
+
+    <section id="tab-setup" class="tab hidden">
+      <div class="card">
+        <h3>Areas</h3>
+        <div id="setupAreas"></div>
+        <form id="areaForm" class="form inline">
+          <input name="icon" value="⭐" class="icon-in">
+          <input name="name" placeholder="New area name" required>
+          <input name="color" type="color" value="#7c5cff">
+          <button class="btn primary">Add area</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Metrics (define level 0 and level 100)</h3>
+        <p class="muted">Example: <i>Bench press 1RM</i>, level 0 = 20 kg, level 100 = 160 kg. If lower is better
+          (body fat %, screen time), just put the bigger number at level 0.</p>
+        <div id="setupMetrics"></div>
+        <form id="metricForm" class="form">
+          <select name="area_id" class="areaSelect" required></select>
+          <input name="name" placeholder="Metric name" required>
+          <input name="unit" placeholder="Unit (kg, h/week, %, …)">
+          <div class="row">
+            <label>Level 0 value <input name="level0_value" type="number" step="any" required></label>
+            <label>Level 100 value <input name="level100_value" type="number" step="any" required></label>
+          </div>
+          <div class="row">
+            <input name="level0_label" placeholder="Level 0 description (optional)">
+            <input name="level100_label" placeholder="Level 100 description (optional)">
+          </div>
+          <label>Weight <input name="weight" type="number" step="any" value="1" min="0.1"></label>
+          <button class="btn primary">Add metric</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>XP actions</h3>
+        <div id="setupActions"></div>
+        <form id="actionForm" class="form inline">
+          <select name="area_id" class="areaSelect" required></select>
+          <input name="name" placeholder="Action" required>
+          <input name="xp" type="number" placeholder="XP (±)" required class="xp-in">
+          <button class="btn primary">Add</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Backup</h3>
+        <button class="btn" id="exportBtn">Download backup (JSON)</button>
+        <label class="btn">Restore backup <input type="file" id="importFile" accept="application/json" hidden></label>
+        <p class="muted">Levelling curve: reaching level L needs 10 × L² total XP (level 10 = 1,000 XP,
+          level 50 = 25,000 XP, level 100 = 100,000 XP).</p>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

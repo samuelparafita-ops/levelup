@@ -1,0 +1,13 @@
+services:
+  lifequest:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"   # put a reverse proxy (Caddy/nginx) with HTTPS in front
+    environment:
+      LIFEQUEST_PASSWORD: ${LIFEQUEST_PASSWORD:?set LIFEQUEST_PASSWORD in .env}
+      LIFEQUEST_SECRET: ${LIFEQUEST_SECRET:-}
+      LIFEQUEST_TZ: Europe/Madrid
+      LIFEQUEST_SECURE_COOKIE: "1"
+    volumes:
+      - ./data:/data
