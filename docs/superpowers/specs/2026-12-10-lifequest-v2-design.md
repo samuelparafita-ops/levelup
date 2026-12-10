@@ -21,7 +21,7 @@ Samu wants to run their life like a video game character sheet. Real actions (re
 - Notifications and reminders (possible later).
 
 ### Anti-goals (failure even if it works)
-- Level 100 reachable without actually hitting the real targets.
+- Level 100 reachable without real work. (Critical-hit bonuses can shorten the path to 100 by up to a third; Samu chose that, see section 6.)
 - Losing logged history, or a rule change silently corrupting old XP.
 - Logging taking more than a few taps a day.
 
@@ -142,7 +142,7 @@ Each metric scores linearly between its level-0 and level-100 value (lower-is-be
 A week (Monday 00:00 to Sunday 23:59, Europe/Madrid) where **every area improved** gets +50% of that week's earned XP, added when the week closes.
 
 - "Improved" per area: any earned stat gained XP from an entry that week, or a measured stat's level went up. For **Body**, logging a measurement that week that doesn't lower the stat also counts, since a PR every week is unrealistic. **[call]** Consistency improves with ≥1 check-in.
-- **Pending Samu's choice; written for the recommended option:** bonus XP goes into a separate **Bonus** pool (shown as a weekly reward score with its own total), not into stat XP, so level 100 still means the real targets. If Samu picks the other option, the bonus is split across stats in proportion to what each earned that week instead (measured stats get none).
+- **Bonus counts toward levels. [Samu]** The bonus is split across the earned stats in proportion to what each earned that week (measured stats get none), and is capped at 1,000,000 XP per stat like any XP. So strong weeks reach level 100 sooner than the raw targets (e.g. 4 deals, or about 27,000 pages, if every week is a critical hit). Samu chose this knowingly.
 - The daily ×2 is dropped. **[Samu]**
 
 ## 7. Data the app keeps (approach A, chosen)
@@ -173,7 +173,7 @@ A week (Monday 00:00 to Sunday 23:59, Europe/Madrid) where **every area improved
 **quests** — key, stat, title, recurrence (once/daily/weekly), effect (e.g. Face +1 level). Completing one writes an entry.
 **rules** — not a table: `rules.yaml` in the repo with every number in sections 3–6 and a version string.
 **snapshots** (cache, rebuildable) — per day × stat: xp, level, plus daily totals. Rebuilt from entries whenever entries or rules change. Used for charts and the home screen.
-**bonuses** (cache, rebuildable) — per week: earned XP, areas improved, bonus awarded.
+**bonuses** (cache, rebuildable) — per week: earned XP, areas improved, bonus awarded and how it was split.
 **settings** — timezone, password hash, start date.
 
 Replay order: entries sorted by occurred_on then created_at; daily and weekly rules (decay, critical hit) evaluated at each day/week boundary up to today. At one user's volume (a few thousand entries a year) a full replay takes milliseconds, so there's no incremental bookkeeping. **[call]**
