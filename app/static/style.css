@@ -1,5 +1,5 @@
 :root {
-  --bg: #0f1020; --panel: #181a30; --panel2: #20233f; --text: #e8e9f5; --muted: #9a9cc0;
+  --bg: #0f1020; --panel: #181a30; --panel2: #20233f; --text: #e8e9f5; --muted: #a9abcc;
   --accent: #7c5cff; --good: #34d399; --bad: #f87171; --gold: #f5c542; --radius: 14px;
 }
 * { box-sizing: border-box; }
@@ -14,8 +14,8 @@ h3 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spa
 
 .hero { display: flex; gap: 14px; align-items: center; max-width: 980px; margin: 0 auto; }
 .lvl-badge { width: 70px; height: 70px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 30% 30%, #a58bff, var(--accent)); box-shadow: 0 0 24px #7c5cff66; font-weight: 800; font-size: 1.6rem; }
-.lvl-badge small { font-size: .6rem; letter-spacing: .15em; opacity: .85; }
+  background: radial-gradient(circle at 30% 30%, #a58bff, var(--accent)); font-weight: 800; font-size: 1.6rem; }
+.lvl-badge small { font-size: 11px; letter-spacing: .15em; opacity: .85; }
 .hero-title { font-weight: 700; font-size: 1.1rem; }
 .hero-stats { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
 .hero-stats b { color: var(--text); }
@@ -75,7 +75,7 @@ summary { cursor: pointer; font-weight: 600; }
 .pos { color: var(--good); } .neg { color: var(--bad); }
 
 .metric-row { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: center; padding: 6px 0; }
-.scale { font-size: .78rem; color: var(--muted); }
+.scale { font-size: .8rem; color: var(--muted); }
 
 #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 .login { width: 300px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
@@ -83,5 +83,5 @@ summary { cursor: pointer; font-weight: 600; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: var(--panel2); border: 1px solid var(--accent);
   padding: 12px 18px; border-radius: 12px; transition: transform .3s; z-index: 20; max-width: 90vw; text-align: center; font-weight: 600; }
 #toast.show { transform: translateX(-50%) translateY(0); }
-#toast.levelup { border-color: var(--gold); box-shadow: 0 0 30px #f5c54255; }
+#toast.levelup { border-color: var(--gold); }
 .action-btn.pos, .action-btn.neg { color: var(--text); }
