@@ -290,6 +290,7 @@ function render() {
 
   // setup tab
   $('#setupAreas').innerHTML = S.areas.length ? `<div class="list">${S.areas.map((a) => `<div class="item" data-area-row="${a.id}">${tile(a, 'sm')}<div class="grow"><div class="title">${esc(a.name)}</div><div class="meta"><span><span class="num">${fmtN(a.xp)}</span> XP</span></div></div>
+    <button class="icon-btn" data-reset-area="${a.id}" title="Reset XP to 0" aria-label="Reset ${esc(a.name)} XP to 0">${icon('i-undo')}</button>
     <button class="icon-btn" data-edit-area="${a.id}" title="Edit" aria-label="Edit ${esc(a.name)}">${icon('i-edit')}</button>
     <button class="icon-btn danger" data-del-area="${a.id}" title="Delete" aria-label="Delete ${esc(a.name)}">${icon('i-x')}</button></div>`).join('')}</div>` : '<p class="empty-line">No areas yet.</p>';
   const allMetrics = S.areas.flatMap((a) => a.metrics.map((m) => `<div class="item">${tile(a, 'sm')}
@@ -372,6 +373,11 @@ document.addEventListener('click', async (ev) => {
     else if (b.id === 'eventsMore') { showAllEvents = !showAllEvents; render(); }
     else if (d.editArea) { openAreaEdit(Number(d.editArea)); }
     else if ('cancelEdit' in d) { b.closest('.area-edit').remove(); }
+    else if (d.resetArea) { if (confirm(`Reset ${areaById(Number(d.resetArea)).name} to 0 XP? Its logged entries are removed.`)) { await api('/reset-xp', { body: { area_id: Number(d.resetArea) } }); toast('XP reset to 0'); await refresh(); } }
+    else if (b.id === 'resetAllBtn') { if (confirm('Reset ALL areas to 0 XP? Every logged entry is removed. Areas, actions, quests and milestones stay.')) { await api('/reset-xp', { body: {} }); toast('All XP reset to 0'); await refresh(); } }
+    else if (b.id === 'restoreStarterBtn') {
+      const r = await api('/starter', { method: 'POST' }); toast('Restored ' + r.added.map(esc).join(', ')); await refresh();
+    }
     else if (b.id === 'starterBtn') { await api('/starter', { method: 'POST' }); toast('Starter areas loaded'); await refresh(); }
     else if (b.id === 'exportBtn') {
       const data = await api('/export');

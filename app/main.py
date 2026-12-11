@@ -748,15 +748,48 @@ STARTER = [
 
 @app.post("/api/starter", dependencies=[Depends(require_auth)])
 def load_starter():
+    """Add any starter area that is missing (matched by name), with its example actions.
+
+    Also restores a starter area deleted by mistake; areas that already exist are left alone."""
     with connect() as c:
-        if c.execute("SELECT COUNT(*) FROM areas").fetchone()[0]:
-            raise HTTPException(409, "Areas already exist")
+        have = {r[0].strip().lower() for r in c.execute("SELECT name FROM areas")}
+        added = []
         for i, (name, icon, color, desc, acts) in enumerate(STARTER):
+            if name.lower() in have:
+                continue
             aid = c.execute("INSERT INTO areas(name, icon, color, description, sort, created_at) VALUES (?,?,?,?,?,?)",
                             (name, icon, color, desc, i, iso())).lastrowid
             for an, xp in acts:
                 c.execute("INSERT INTO actions(area_id, name, xp) VALUES (?,?,?)", (aid, an, xp))
-    return {"ok": True}
+            added.append(name)
+        if not added:
+            raise HTTPException(409, "All starter areas already exist")
+    return {"ok": True, "added": added}
+
+
+class ResetIn(BaseModel):
+    area_id: Optional[int] = None  # None = every area
+
+
+@app.post("/api/reset-xp", dependencies=[Depends(require_auth)])
+def reset_xp(body: ResetIn):
+    """Put XP back to 0 (level 0): clears logged entries, start/quest XP and achieved milestones.
+
+    Areas, actions, quests, milestone definitions, metrics and assessment history are kept."""
+    with connect() as c:
+        if body.area_id is None:
+            ids = [r[0] for r in c.execute("SELECT id FROM areas")]
+            c.execute("DELETE FROM events")
+        else:
+            if not c.execute("SELECT 1 FROM areas WHERE id=?", (body.area_id,)).fetchone():
+                raise HTTPException(404, "Area not found")
+            ids = [body.area_id]
+            c.execute("DELETE FROM events WHERE area_id=?", (body.area_id,))
+        for aid in ids:
+            c.execute("UPDATE areas SET base_xp=0, quest_xp=0 WHERE id=?", (aid,))
+            c.execute("UPDATE milestones SET achieved_at=NULL WHERE area_id=?", (aid,))
+            sync_area(c, aid)
+    return {"ok": True, "areas": len(ids)}
 
 
 @app.get("/api/health")
