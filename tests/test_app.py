@@ -53,24 +53,90 @@ def test_full_flow(client):
     client.post("/api/milestones", json={"area_id": phys["id"], "title": "Bench 100", "metric_id": m1, "target_value": 100})
 
     workout = next(a for a in s["actions"] if a["name"] == "Workout")
-    # level 50 = 25000, level 51 = 26010 → 1010 XP needed; 26 workouts = 1040
+    # assessed at level 50 = 25,000 XP; the 75,000 left to level 100 splits into
+    # 45,000 from milestones (22,500 each here) and at most 30,000 from quests/actions.
+    # level 51 = 26,010 → 1,010 XP needed; 26 workouts = 1,040
     r = client.post("/api/log", json={"action_id": workout["id"], "count": 26}).json()
-    assert r["level_up"] and r["level_after"] == 51
+    assert r["level_up"] and r["xp_delta"] == 1040
     assert [m["title"] for m in r["milestones"]] == ["Lvl 51"]
+    assert r["milestones"][0]["xp_reward"] == 22500
+    assert r["level_after"] == game.level_from_xp(25000 + 1040 + 22500)
 
     # negative action
     junk = next(a for a in s["actions"] if a["name"] == "Junk food binge")
     r = client.post("/api/log", json={"action_id": junk["id"]}).json()
     assert r["xp_delta"] == -25
 
-    # record-only assessment hits metric milestone without changing game xp
+    # record-only assessment hits metric milestone without changing the starting point
     xp_before = next(a for a in client.get("/api/state").json()["areas"] if a["id"] == phys["id"])["xp"]
     r = client.post("/api/assessment", json={"area_id": phys["id"], "values": {m1: 100}, "set_level": False}).json()
     assert [m["title"] for m in r["milestones"]] == ["Bench 100"]
     st = client.get("/api/state").json()
     after = next(a for a in st["areas"] if a["id"] == phys["id"])
-    assert after["xp"] == xp_before + 200
+    assert after["xp"] == xp_before + 22500 == 25000 + 45000 + 1015
+    assert after["milestone_xp"] == after["milestone_pool"] == 45000
+    assert after["quest_cap"] == 30000
     assert st["streak"] == 1
+
+
+def test_split_60_40(client):
+    aid = client.post("/api/areas", json={"name": "Skills"}).json()["id"]
+    m1 = client.post("/api/milestones", json={"area_id": aid, "title": "Course A"}).json()["id"]
+    m2 = client.post("/api/milestones", json={"area_id": aid, "title": "Course B"}).json()["id"]
+    area = lambda: next(a for a in client.get("/api/state").json()["areas"] if a["id"] == aid)
+
+    # quests alone stop at 40% of the 100,000 XP to level 100 (= level 63)
+    q = client.post("/api/quests", json={"area_id": aid, "title": "Grind", "xp_reward": 50000}).json()["id"]
+    r = client.post(f"/api/quests/{q}/complete").json()
+    assert r["xp_delta"] == 40000 and area()["xp"] == 40000 and area()["level"] == 63
+    r = client.post("/api/log", json={"area_id": aid, "title": "More", "xp": 500}).json()
+    assert r["xp_delta"] == 0
+
+    # each milestone is worth its share of the 60%
+    ms = {m["id"]: m for m in client.get("/api/state").json()["milestones"]}
+    assert ms[m1]["xp_value"] == ms[m2]["xp_value"] == 30000
+    r = client.post(f"/api/milestones/{m1}/achieve").json()
+    assert r["xp_reward"] == 30000 and area()["xp"] == 70000
+    client.post(f"/api/milestones/{m2}/achieve")
+    assert area()["xp"] == 100000 and area()["level"] == 100
+
+    # adding a milestone re-splits the pool: the two done are now worth 20,000 each
+    m3 = client.post("/api/milestones", json={"area_id": aid, "title": "Course C"}).json()["id"]
+    assert area()["milestone_xp"] == 40000 and area()["xp"] == 80000
+    client.delete(f"/api/milestones/{m3}")
+    assert area()["xp"] == 100000
+
+    # undoing a milestone takes its share back
+    ev = next(e for e in client.get("/api/state").json()["events"] if e["kind"] == "milestone" and e["ref_id"] == m2)
+    client.delete(f"/api/events/{ev['id']}")
+    assert area()["xp"] == 70000
+
+
+def test_migrates_old_database(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "old.db"
+    old_schema = """
+    CREATE TABLE areas (id INTEGER PRIMARY KEY, name TEXT NOT NULL, icon TEXT, color TEXT, description TEXT,
+      xp INTEGER NOT NULL DEFAULT 0, assessed_level REAL, sort INTEGER DEFAULT 0, created_at TEXT NOT NULL);
+    CREATE TABLE milestones (id INTEGER PRIMARY KEY, area_id INTEGER, title TEXT NOT NULL, description TEXT,
+      target_level INTEGER, metric_id INTEGER, target_value REAL, xp_reward INTEGER NOT NULL DEFAULT 200,
+      achieved_at TEXT);
+    CREATE TABLE events (id INTEGER PRIMARY KEY, area_id INTEGER, kind TEXT NOT NULL, ref_id INTEGER,
+      title TEXT NOT NULL, xp_delta INTEGER NOT NULL DEFAULT 0, note TEXT DEFAULT '', created_at TEXT NOT NULL);
+    INSERT INTO areas(id, name, xp, created_at) VALUES (1, 'Work', 90200, 'x');
+    INSERT INTO milestones(id, area_id, title, xp_reward, achieved_at) VALUES (1, 1, 'Old', 200, 'x');
+    INSERT INTO events(area_id, kind, title, xp_delta, created_at) VALUES (1, 'quest', 'q', 90000, 'x');
+    INSERT INTO events(area_id, kind, ref_id, title, xp_delta, created_at) VALUES (1, 'milestone', 1, 'm', 200, 'x');
+    """
+    with sqlite3.connect(db) as c:
+        c.executescript(old_schema)
+    monkeypatch.setenv("LIFEQUEST_DB", str(db))
+    monkeypatch.setenv("LIFEQUEST_PASSWORD", "")
+    import app.main as m
+    importlib.reload(m)
+    a = TestClient(m.app).get("/api/state").json()["areas"][0]
+    # quest XP capped at 40,000; the one milestone (done) is the whole 60,000 pool
+    assert a["quest_xp"] == 40000 and a["milestone_xp"] == 60000 and a["xp"] == 100000
 
 
 def test_quests_and_undo(client):
