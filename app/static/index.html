@@ -31,6 +31,7 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 10 7 7 7-7"/><path d="m5 4.5 7 7 7-7"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v12M7 11l5 5 5-5M4 20.5h16"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 8.5l5-5 5 5M4 20.5h16"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4.5 4.5 4.5L8.5 20H4v-4.5Z"/><path d="m12.5 7 4.5 4.5"/></symbol>
     <!-- area glyphs -->
     <symbol id="g-focus" viewBox="0 0 24 24"><path d="m12 2.5 9.5 9.5-9.5 9.5L2.5 12Z"/><path d="m12 7.5 4.5 4.5-4.5 4.5L7.5 12Z"/><path d="M12 11.2v1.6"/></symbol>
@@ -114,6 +115,18 @@
         <p class="range-note">Each peak is one area. Height is its level, on the way to 100.</p>
       </div>
 
+      <div id="discPanel" class="panel disc-panel">
+        <div class="panel-head">
+          <h2>Your disc</h2>
+          <p class="legend"><span class="ms-key done"></span>Milestone reached<span class="ms-key"></span>Ahead<span class="datum-key"></span>Overall</p>
+        </div>
+        <div class="disc-wrap">
+          <div id="disc" class="disc" role="img"></div>
+          <div id="discLegend" class="disc-legend"></div>
+        </div>
+        <p class="range-note">Each slice is one area, filled from the centre (level 0) to its level. Every spoke is a tracked value, and its diamonds are the milestones on the way to the rim (level 100).</p>
+      </div>
+
       <div id="areaRows" class="area-rows"></div>
 
       <div class="split">
@@ -169,7 +182,15 @@
     </section>
 
     <section id="tab-milestones" class="tab hidden">
-      <h2 class="page-title">Milestones</h2>
+      <div class="ms-top">
+        <h2 class="page-title">Milestones</h2>
+        <div class="ms-tools">
+          <p id="msCount" class="ms-count"></p>
+          <div class="seg" role="group" aria-label="Graph range" id="msRange">
+            <button data-range="30">30 days</button><button data-range="90">90 days</button><button data-range="365">1 year</button><button data-range="all">All</button>
+          </div>
+        </div>
+      </div>
       <div id="milestoneList"></div>
       <details class="panel fold">
         <summary><svg class="ic"><use href="#i-log"/></svg>New milestone</summary>
@@ -178,16 +199,39 @@
           <label><span>Description <span class="hint">optional</span></span><input name="description"></label>
           <label>Area <select name="area_id" class="areaSelect" id="msArea"></select></label>
           <div class="row">
-            <label>Unlocks at area level <input name="target_level" type="number" min="1" max="100" placeholder="optional"></label>
-            <label>…or when metric reaches
+            <label>Reached when this value…
               <select name="metric_id" id="msMetric"><option value="">(none)</option></select>
             </label>
-            <label>Metric target value <input name="target_value" type="number" step="any"></label>
+            <label><span>…gets to <span class="hint" id="msTargetHint"></span></span><input name="target_value" id="msTarget" inputmode="decimal" autocomplete="off"></label>
+            <label>…or the area reaches level <input name="target_level" type="number" min="1" max="100" placeholder="optional"></label>
           </div>
           <label><span>Weight <span class="hint">milestones share 60% of the area's XP; weight 2 = double share</span></span><input name="weight" type="number" min="0.1" step="any" value="1"></label>
           <button class="btn primary">Create milestone</button>
         </form>
       </details>
+      <details class="panel fold">
+        <summary><svg class="ic"><use href="#i-log"/></svg>Track a new value</summary>
+        <form id="trackForm" class="form">
+          <div class="row">
+            <label>Area <select name="area_id" class="areaSelect" required></select></label>
+            <label class="grow2">Name <input name="name" placeholder="e.g. Pull-ups in a row" required></label>
+            <label>Unit <input name="unit" placeholder="kg, reps, %"></label>
+          </div>
+          <div class="row">
+            <label>How it moves <select name="kind"><option value="measure">A reading you update</option><option value="count">A running total you add to</option></select></label>
+            <label>Shown as <select name="fmt"><option value="">Number</option><option value="time">Time (m:ss)</option><option value="money">Money (€)</option></select></label>
+            <label><span>Step <span class="hint">for the − / + buttons</span></span><input name="step" type="number" step="any" min="0" placeholder="1"></label>
+          </div>
+          <div class="row">
+            <label><span>Starting value <span class="hint">level 0</span></span><input name="level0_value" inputmode="decimal" required></label>
+            <label><span>Goal <span class="hint">level 100</span></span><input name="level100_value" inputmode="decimal" required></label>
+          </div>
+          <button class="btn primary">Start tracking</button>
+        </form>
+      </details>
+      <div class="btn-row pack-row">
+        <button class="btn" id="packBtn"><svg class="ic"><use href="#i-undo"/></svg>Restore missing milestones from the pack</button>
+      </div>
     </section>
 
     <section id="tab-assess" class="tab hidden">
