@@ -5,6 +5,8 @@ let S = null;
 let prevLevels = null;
 let flashAction = null;
 let showAllEvents = false;
+let msRange = localStorage.getItem('lq-ms-range') || 'all';
+const openHist = new Set();
 const KIND_ICONS = { milestone: 'i-summit', quest: 'i-quest', quest_fail: 'i-x', assessment: 'i-gauge' };
 // Older entries were saved with an emoji in front; drop it and the old prefixes' symbols.
 const cleanTitle = (t) => String(t ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '');
@@ -80,7 +82,7 @@ function toast(msg, cls = '', ic = 'i-check') {
 
 function feedback(res) {
   if (!res) return;
-  const ms = (res.milestones || []).map((m) => `Milestone: ${esc(m.title)} <span class="num">+${m.xp_reward}</span>`).join(' · ');
+  const ms = (res.milestones || []).map((m) => `Milestone: ${esc(m.title)} <span class="num">+${fmtN(m.xp_reward)}</span>`).join(' · ');
   if (res.level_up) toast(`Level up. Now level <span class="num">${res.level_after}</span>` + (ms ? ' · ' + ms : ''), 'levelup', 'i-up');
   else if (res.level_down) toast(`Level lost. Now level <span class="num">${res.level_after}</span>`, 'loss', 'i-down');
   else if (ms) toast(ms, 'levelup', 'i-summit');
@@ -90,6 +92,57 @@ function feedback(res) {
 const areaById = (id) => S.areas.find((a) => a.id === id);
 const fmtN = (n) => Number(n).toLocaleString('en-US');
 const fmtXP = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtN(Math.abs(n))}`;
+const allMetrics = () => S.areas.flatMap((a) => a.metrics);
+const metricById = (id) => allMetrics().find((m) => m.id === id);
+const higherBetter = (m) => m.level100_value >= m.level0_value;
+const score = (m, v) => {
+  if (v == null || m.level100_value === m.level0_value) return 0;
+  return Math.max(0, Math.min(100, ((v - m.level0_value) / (m.level100_value - m.level0_value)) * 100));
+};
+const trim = (v) => String(Math.round(v * 100) / 100);
+function clock(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), mi = Math.floor((sec % 3600) / 60), se = sec % 60;
+  return h ? `${h}:${String(mi).padStart(2, '0')}:${String(se).padStart(2, '0')}` : `${mi}:${String(se).padStart(2, '0')}`;
+}
+// Plain text of a value (inputs, chart ticks) and its HTML (digits in mono, units in sans).
+function plainVal(m, v) {
+  if (v == null) return '';
+  if (m.fmt === 'time') return clock(v);
+  if (m.fmt === 'money') return '€' + fmtN(Math.round(v));
+  return trim(v);
+}
+function tickVal(m, v) {
+  if (m.fmt === 'money') return v >= 1000 ? '€' + trim(v / 1000) + 'k' : '€' + trim(v);
+  if (m.fmt === 'time') return clock(v);
+  if (Math.abs(v) >= 10000) return trim(v / 1000) + 'k';
+  return trim(v) + (m.unit === '%' ? '%' : '');
+}
+function valHTML(m, v) {
+  if (v == null) return '<span class="muted">none yet</span>';
+  if (m.fmt === 'time') return `<span class="num">${clock(v)}</span>`;
+  if (m.fmt === 'money') return `<span class="num">€${fmtN(Math.round(v))}</span>`;
+  const u = m.unit ? `<span class="unit-word">${m.unit === '%' ? '%' : ' ' + esc(m.unit)}</span>` : '';
+  return `<span class="num">${fmtN(Math.round(v * 100) / 100)}</span>${u}`;
+}
+// Accepts 4:35, 1:05:00 or a plain number (minutes, for times). Money may carry € and commas.
+function parseVal(m, str) {
+  const t = String(str ?? '').trim().replace(/[€\s]/g, '').replace(/,/g, m?.fmt === 'money' ? '' : '.');
+  if (t === '') return null;
+  if (m?.fmt === 'time') {
+    if (t.includes(':')) {
+      const parts = t.split(':').map(Number);
+      if (parts.some((x) => !Number.isFinite(x))) return null;
+      return parts.reduce((acc, x) => acc * 60 + x, 0);
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? n * 60 : null;
+  }
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+const metricMilestones = (m) => S.milestones.filter((x) => x.metric_id === m.id && x.target_value != null)
+  .sort((p, q) => (higherBetter(m) ? p.target_value - q.target_value : q.target_value - p.target_value));
 const exactLevel = (a) => Math.min(100, a.level + (a.level >= 100 ? 0 : (a.pct || 0) / 100));
 const when = (iso) => {
   const d = new Date(iso);
@@ -212,6 +265,7 @@ function render() {
   $$('.areaSelect').forEach((sel) => { const v = sel.value; sel.innerHTML = opts; if (v) sel.value = v; });
 
   renderRange();
+  renderDisc();
   prevLevels = Object.fromEntries(S.areas.map((a) => [a.id, exactLevel(a)]));
 
   // area rows
@@ -260,17 +314,7 @@ function render() {
   }).join('') || '<p class="empty-line">No quests yet. Create your first one below.</p>';
 
   // milestones tab
-  $('#milestoneList').innerHTML = S.milestones.length ? `<div class="list">${S.milestones.map((m) => {
-    const a = areaById(m.area_id); const met = S.areas.flatMap((x) => x.metrics).find((x) => x.id === m.metric_id);
-    const cond = [m.target_level ? `Level ${m.target_level}` : '', met && m.target_value != null ? `${esc(met.name)} ≥/≤ ${m.target_value}${esc(met.unit)}` : ''].filter(Boolean).join(' or ') || 'Manual';
-    const badge = m.achieved_at
-      ? `<span class="tile" style="${cvar(a || { color: '#52f674' })}">${icon('i-summit', 'glyph')}</span>`
-      : `<span class="tile" style="--c:var(--faint)">${icon('i-lock', 'glyph')}</span>`;
-    return `<div class="item quest">${badge}
-      <div class="grow"><div class="title">${esc(m.title)}</div><div class="meta">${tagline(a)}<span>${cond}</span><span><span class="num xp-pos">+${fmtN(m.xp_value)}</span> XP</span>${m.achieved_at ? `<span>On <span class="num">${when(m.achieved_at)}</span></span>` : ''}</div></div>
-      ${m.achieved_at ? `<span class="status">${icon('i-check')}Achieved</span>` : `<button class="btn small good" data-achieve="${m.id}">Mark achieved</button>`}
-      <button class="icon-btn danger" data-del-milestone="${m.id}" title="Delete" aria-label="Delete milestone ${esc(m.title)}">${icon('i-x')}</button></div>`;
-  }).join('')}</div>` : '<p class="empty-line">No milestones yet.</p>';
+  renderMilestones();
   updateMilestoneMetrics();
 
   // assess tab
@@ -279,8 +323,8 @@ function render() {
       <div class="assess-head">${tile(a, 'sm')}<h3>${esc(a.name)}</h3><span class="muted">${a.assessed_level != null ? 'Last <span class="num">' + a.assessed_level.toFixed(1) + '</span>' : 'Not assessed'} · Game level <span class="num">${a.level}</span></span></div>
       ${a.metrics.length ? a.metrics.map((m) => `
         <div class="metric-row"><div><b>${esc(m.name)}</b><span class="unit">${esc(m.unit)}</span>
-          <div class="scale">0 = <span class="num">${m.level0_value}</span>${esc(m.unit)}${m.level0_label ? ' (' + esc(m.level0_label) + ')' : ''} · 100 = <span class="num">${m.level100_value}</span>${esc(m.unit)}${m.level100_label ? ' (' + esc(m.level100_label) + ')' : ''}${m.weight !== 1 ? ' · weight <span class="num">' + m.weight + '</span>' : ''}</div></div>
-          <input type="number" step="any" name="m${m.id}" value="${m.current_value ?? ''}" placeholder="value" aria-label="${esc(m.name)} current value"></div>`).join('') + `
+          <div class="scale">0 = ${valHTML(m, m.level0_value)}${m.level0_label ? ' (' + esc(m.level0_label) + ')' : ''} · 100 = ${valHTML(m, m.level100_value)}${m.level100_label ? ' (' + esc(m.level100_label) + ')' : ''}${m.weight !== 1 ? ' · weight <span class="num">' + m.weight + '</span>' : ''}</div></div>
+          <input ${m.fmt === 'time' ? 'inputmode="numeric" placeholder="m:ss"' : 'type="number" step="any" placeholder="value"'} name="m${m.id}" value="${esc(m.fmt === 'time' ? plainVal(m, m.current_value) : m.current_value ?? '')}" aria-label="${esc(m.name)} current value"></div>`).join('') + `
         <div class="btn-row" style="margin:16px 0 0">
           <button class="btn primary" name="mode" value="set">${a.assessed_level == null ? 'Set starting level' : 'Recalibrate level'}</button>
           ${a.assessed_level == null ? '' : '<button class="btn" name="mode" value="record">Record only</button>'}
@@ -294,7 +338,7 @@ function render() {
     <button class="icon-btn" data-edit-area="${a.id}" title="Edit" aria-label="Edit ${esc(a.name)}">${icon('i-edit')}</button>
     <button class="icon-btn danger" data-del-area="${a.id}" title="Delete" aria-label="Delete ${esc(a.name)}">${icon('i-x')}</button></div>`).join('')}</div>` : '<p class="empty-line">No areas yet.</p>';
   const allMetrics = S.areas.flatMap((a) => a.metrics.map((m) => `<div class="item">${tile(a, 'sm')}
-    <div class="grow"><div class="title">${esc(m.name)}</div><div class="meta"><span>0 = <span class="num">${m.level0_value}</span>${esc(m.unit)}</span><span>100 = <span class="num">${m.level100_value}</span>${esc(m.unit)}</span><span>weight <span class="num">${m.weight}</span></span></div></div>
+    <div class="grow"><div class="title">${esc(m.name)}</div><div class="meta"><span>0 = ${valHTML(m, m.level0_value)}</span><span>100 = ${valHTML(m, m.level100_value)}</span><span>weight <span class="num">${m.weight}</span></span></div></div>
     <button class="icon-btn danger" data-del-metric="${m.id}" title="Delete" aria-label="Delete metric ${esc(m.name)}">${icon('i-x')}</button></div>`));
   $('#setupMetrics').innerHTML = allMetrics.length ? `<div class="list">${allMetrics.join('')}</div>` : '<p class="empty-line">No metrics yet.</p>';
   const actRows = S.areas.flatMap((a) => S.actions.filter((x) => x.area_id === a.id).map((x) => `<div class="item"><span class="dot" style="${cvar(a)}"></span><div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${tagline(a)}</div></div>
@@ -302,6 +346,280 @@ function render() {
   $('#setupActions').innerHTML = actRows.length ? `<div class="list">${actRows.join('')}</div>` : '<p class="empty-line">No actions yet.</p>';
   const af = $('#areaForm');
   if (!af.contains(document.activeElement)) fillPickers(af);
+}
+
+// ---------------------------------------------------------------- milestones
+function msCondition(m) {
+  const met = metricById(m.metric_id);
+  if (met && m.target_value != null) return `${esc(met.name)} ${higherBetter(met) ? 'at' : 'down to'} ${valHTML(met, m.target_value)}`;
+  if (m.target_level) return `Area level <span class="num">${m.target_level}</span>`;
+  return 'Marked by hand';
+}
+
+function trackerCard(a, m) {
+  const ms = metricMilestones(m);
+  const done = ms.filter((x) => x.achieved_at).length;
+  const next = ms.find((x) => !x.achieved_at);
+  const cur = m.current_value ?? (m.kind === 'count' ? m.level0_value : null);
+  let sub;
+  if (!ms.length) sub = 'No milestones on this value yet';
+  else if (!next) sub = `All <span class="num">${ms.length}</span> milestones reached`;
+  else {
+    const gap = cur == null ? null : Math.abs(next.target_value - cur);
+    sub = `Next ${valHTML(m, next.target_value)}${gap != null ? ` · ${m.fmt === 'time' ? `<span class="num">${clock(gap)}</span>` : valHTML(m, gap)} to go` : ''}`;
+  }
+  const chips = ms.map((x) => `<span class="ms-chip${x.achieved_at ? ' done' : x === next ? ' next' : ''}" title="${esc(x.title)} · ${x.achieved_at ? 'reached' : '+' + fmtN(x.xp_value) + ' XP'}"><i></i>${valHTML(m, x.target_value)}</span>`).join('');
+  const count = m.kind === 'count';
+  const step = m.step || 1;
+  const update = count
+    ? `<button type="button" class="btn small good" data-add="${step}">+${m.fmt === 'money' ? '€' : ''}${trim(step)}</button>
+       <button type="button" class="btn small good" data-add="${step * 5}">+${m.fmt === 'money' ? '€' : ''}${trim(step * 5)}</button>
+       <input name="v" inputmode="decimal" placeholder="add" aria-label="Amount to add to ${esc(m.name)}" autocomplete="off">
+       <button class="btn small">Add</button>`
+    : `<button type="button" class="icon-btn" data-nudge="-1" aria-label="Lower by ${trim(step)}">${icon('i-minus')}</button>
+       <input name="v" inputmode="decimal" value="${esc(plainVal(m, cur))}" aria-label="New value for ${esc(m.name)}" autocomplete="off">
+       <button type="button" class="icon-btn" data-nudge="1" aria-label="Raise by ${trim(step)}">${icon('i-log')}</button>
+       <button class="btn small good">Save</button>`;
+  const hist = m.history.slice().reverse();
+  const histRows = hist.slice(0, 60).map(([id, day, v]) => `<li><span class="num">${esc(day)}</span><span>${valHTML(m, v)}</span>
+    <button type="button" class="icon-btn danger" data-del-value="${id}" title="Delete" aria-label="Delete ${esc(m.name)} value of ${esc(day)}">${icon('i-x')}</button></li>`).join('');
+  return `<article class="tracker" style="${cvar(a)}" data-metric="${m.id}">
+    <header class="t-head">
+      <div class="grow"><h4>${esc(m.name)}</h4><p class="t-sub">${sub}</p></div>
+      <div class="t-now">${valHTML(m, cur)}<small>${ms.length ? `<span class="num">${done}/${ms.length}</span> reached` : ''}${m.best != null && m.best !== cur ? ` · best ${valHTML(m, m.best)}` : ''}</small></div>
+    </header>
+    <div class="chart" data-chart="${m.id}" role="img" aria-label="${esc(m.name)} over time"></div>
+    ${chips ? `<div class="ms-chips">${chips}</div>` : ''}
+    <form class="t-update" data-metric="${m.id}">${update}</form>
+    <details class="t-hist" data-hist="${m.id}"${openHist.has(m.id) ? ' open' : ''}><summary>History <span class="num">${m.history.length}</span></summary>
+      <ul>${histRows}</ul>
+      <form class="t-past" data-metric="${m.id}">
+        <label>Day <input type="date" name="day" max="${S.today}" value="${S.today}" required></label>
+        <label>${count ? 'Total that day' : 'Value'} <input name="v" inputmode="decimal" placeholder="${m.fmt === 'time' ? 'm:ss' : ''}" required autocomplete="off"></label>
+        <button class="btn small">Save day</button>
+      </form>
+    </details>
+  </article>`;
+}
+
+function renderMilestones() {
+  const total = S.milestones.length, reached = S.milestones.filter((m) => m.achieved_at).length;
+  $('#msCount').innerHTML = total ? `<span class="num">${reached}</span> of <span class="num">${total}</span> reached` : '';
+  $$('#msRange button').forEach((b) => b.classList.toggle('on', b.dataset.range === msRange));
+  const blocks = S.areas.map((a) => {
+    const tracked = a.metrics;
+    const loose = S.milestones.filter((m) => m.area_id === a.id && !(m.metric_id && m.target_value != null && tracked.some((t) => t.id === m.metric_id)));
+    if (!tracked.length && !loose.length) return '';
+    const all = S.milestones.filter((m) => m.area_id === a.id);
+    const n = all.filter((m) => m.achieved_at).length;
+    return `<section class="ms-area" style="${cvar(a)}">
+      <div class="log-head">${tile(a, 'sm')}<h3>${esc(a.name)}</h3><span class="lvl-tag"><span class="num">${n}/${all.length}</span> milestones · Level<span class="num">${a.level}</span></span></div>
+      ${tracked.length ? `<div class="trackers">${tracked.map((m) => trackerCard(a, m)).join('')}</div>` : ''}
+      ${loose.length ? `<div class="list loose">${loose.map((m) => `<div class="item quest">
+        <span class="ms-key${m.achieved_at ? ' done' : ''}" style="${cvar(a)}"></span>
+        <div class="grow"><div class="title">${esc(m.title)}</div><div class="meta"><span>${msCondition(m)}</span><span><span class="num xp-pos">+${fmtN(m.xp_value)}</span> XP</span>${m.achieved_at ? `<span>On <span class="num">${when(m.achieved_at)}</span></span>` : ''}</div></div>
+        ${m.achieved_at ? `<span class="status">${icon('i-check')}Reached</span>` : `<button class="btn small good" data-achieve="${m.id}">Mark reached</button>`}
+        <button class="icon-btn danger" data-del-milestone="${m.id}" title="Delete" aria-label="Delete milestone ${esc(m.title)}">${icon('i-x')}</button></div>`).join('')}</div>` : ''}
+    </section>`;
+  }).join('');
+  const orphan = S.milestones.filter((m) => !areaById(m.area_id));
+  $('#milestoneList').innerHTML = (blocks + (orphan.length ? `<div class="list loose">${orphan.map((m) => `<div class="item"><div class="grow"><div class="title">${esc(m.title)}</div></div><button class="icon-btn danger" data-del-milestone="${m.id}" aria-label="Delete milestone ${esc(m.title)}">${icon('i-x')}</button></div>`).join('')}</div>` : ''))
+    || '<p class="empty-line">No milestones yet. Restore the pack below, or track a value and add your own.</p>';
+  renderCharts();
+}
+
+const DAY = 86400000;
+const dayMs = (d) => Date.parse(d + 'T00:00:00Z');
+const dayLabel = (t, long) => new Date(t).toLocaleDateString('en-GB', long ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function renderCharts() {
+  if ($('#tab-milestones').classList.contains('hidden')) return;
+  $$('[data-chart]').forEach((host) => {
+    const m = metricById(Number(host.dataset.chart));
+    const a = m && areaById(m.area_id);
+    if (m && a) drawChart(host, m, a);
+  });
+}
+
+function drawChart(host, m, a) {
+  const W = Math.max(240, host.clientWidth || 320), H = 150;
+  const L = 50, R = 10, T = 10, B = 22;
+  const pw = W - L - R, ph = H - T - B;
+  const end = dayMs(S.today);
+  const pts = m.history.map(([, d, v]) => [dayMs(d), v]);
+  const first = pts.length ? pts[0][0] : end;
+  let start = msRange === 'all' ? Math.min(first, end - 29 * DAY) : end - (Number(msRange) - 1) * DAY;
+  if (start >= end) start = end - 29 * DAY;
+  const before = pts.filter((p) => p[0] < start).pop();
+  const win = pts.filter((p) => p[0] >= start);
+  const line = before ? [[start, before[1]], ...win] : win;
+  const ms = metricMilestones(m);
+  const vals = [...line.map((p) => p[1]), m.level0_value, m.level100_value];
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi === lo) { hi += 1; lo -= 1; }
+  const padV = (hi - lo) * 0.06; lo -= padV; hi += padV;
+  const up = higherBetter(m);
+  // better is always up: for times and body fat the axis runs downwards
+  const y = (v) => T + (up ? (hi - v) / (hi - lo) : (v - lo) / (hi - lo)) * ph;
+  const x = (t) => L + ((t - start) / (end - start)) * pw;
+  const f = (n) => n.toFixed(1);
+
+  let grid = '', labels = '';
+  const marks = [{ v: m.level0_value, cls: 'start', label: tickVal(m, m.level0_value) },
+    ...ms.map((x2) => ({ v: x2.target_value, cls: x2.achieved_at ? 'done' : 'goal', label: tickVal(m, x2.target_value) }))];
+  if (!ms.some((x2) => x2.target_value === m.level100_value)) marks.push({ v: m.level100_value, cls: 'goal', label: tickVal(m, m.level100_value) });
+  marks.sort((p, q) => y(q.v) - y(p.v));
+  let lastY = Infinity;
+  for (const mk of marks) {
+    const yy = y(mk.v);
+    grid += `<line class="mk ${mk.cls}" x1="${L}" x2="${W - R}" y1="${f(yy)}" y2="${f(yy)}"/>`;
+    if (lastY - yy >= 11) { labels += `<text class="tick ${mk.cls}" x="${L - 7}" y="${f(yy + 3.5)}" text-anchor="end">${esc(mk.label)}</text>`; lastY = yy; }
+  }
+  const span = end - start, long = span > 400 * DAY;
+  const xt = [start, start + span / 2, end].map((t, i) => `<text class="tick" x="${f(x(t))}" y="${H - 6}" text-anchor="${['start', 'middle', 'end'][i]}">${dayLabel(t, long)}</text>`).join('');
+
+  let path = '', fill = '', tail = '', dots = '';
+  if (line.length) {
+    const P = line.map(([t, v]) => [x(t), y(v)]);
+    path = 'M' + P.map((p) => p.map(f).join(',')).join('L');
+    const lastP = P[P.length - 1], lastT = line[line.length - 1][0];
+    const base = T + ph;
+    const ext = lastT < end ? `L${f(x(end))},${f(lastP[1])}` : '';
+    fill = `<path class="c-fill" d="${path}${ext}L${f(lastT < end ? x(end) : lastP[0])},${base}L${f(P[0][0])},${base}Z"/>`;
+    if (lastT < end) tail = `<line class="c-tail" x1="${f(lastP[0])}" x2="${f(x(end))}" y1="${f(lastP[1])}" y2="${f(lastP[1])}"/>`;
+    if (win.length <= 90) dots = win.map(([t, v]) => `<circle class="c-dot" cx="${f(x(t))}" cy="${f(y(v))}" r="2.6"><title>${dayLabel(t)}: ${esc(plainVal(m, v))}</title></circle>`).join('');
+    const lw = win[win.length - 1];
+    if (lw) dots += `<circle class="c-now" cx="${f(x(lw[0]))}" cy="${f(y(lw[1]))}" r="4"/>`;
+  }
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+    <rect class="c-plot" x="${L}" y="${T}" width="${pw}" height="${ph}"/>
+    <g class="c-grid">${grid}</g>${fill}<path class="c-line" d="${path}"/>${tail}${dots}${labels}${xt}</svg>`;
+  const cur = m.current_value;
+  host.setAttribute('aria-label', `${m.name}: ${line.length} values shown, now ${plainVal(m, cur)}; goal ${plainVal(m, m.level100_value)}.`);
+}
+
+// ---------------------------------------------------------------- disc
+// A radar scope: each area is a sector, hatched out to its level; tracked values are bearings,
+// their milestones the contacts along them. The overall level is the dashed ring.
+function renderDisc() {
+  const host = $('#disc');
+  const areas = S.areas;
+  $('#discPanel').classList.toggle('hidden', !areas.length);
+  if (!areas.length) { host.innerHTML = ''; return; }
+  const size = Math.max(300, Math.min(500, host.clientWidth || 380));
+  const c = size / 2, Rb = c - 40, R = Rb - 8, r0 = Math.max(19, R * 0.16);
+  const rr = (l) => r0 + (R - r0) * Math.max(0, Math.min(100, l)) / 100;
+  const pol = (r, ang) => [c + r * Math.cos(ang), c + r * Math.sin(ang)];
+  const f = (n) => n.toFixed(1);
+  const P = (r, ang) => pol(r, ang).map(f).join(',');
+  const ln = (r1, r2, ang, cls) => `<line class="${cls}" x1="${f(pol(r1, ang)[0])}" y1="${f(pol(r1, ang)[1])}" x2="${f(pol(r2, ang)[0])}" y2="${f(pol(r2, ang)[1])}"/>`;
+  const sector = (ri, ro, a0, a1) => {
+    const lg = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${P(ri, a0)}L${P(ro, a0)}A${f(ro)},${f(ro)} 0 ${lg} 1 ${P(ro, a1)}L${P(ri, a1)}A${f(ri)},${f(ri)} 0 ${lg} 0 ${P(ri, a0)}Z`;
+  };
+  const arc = (r, a0, a1) => `M${P(r, a0)}A${f(r)},${f(r)} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${P(r, a1)}`;
+  const diamond = (r, ang, s) => { const [px, py] = pol(r, ang); return `M${f(px)},${f(py - s)}L${f(px + s)},${f(py)}L${f(px)},${f(py + s)}L${f(px - s)},${f(py)}Z`; };
+  const TAU = Math.PI * 2, UP = -Math.PI / 2;
+
+  // bezel: degree ticks, longer every 10 and 30
+  let bezel = `<circle class="d-bezel" cx="${c}" cy="${c}" r="${f(Rb)}"/><circle class="d-bezel" cx="${c}" cy="${c}" r="${f(Rb + 13)}"/>`;
+  for (let d = 0; d < 360; d += 2) {
+    const ang = UP + (d * Math.PI) / 180;
+    const len = d % 30 === 0 ? 9 : d % 10 === 0 ? 6 : 3;
+    bezel += ln(Rb + 13 - len, Rb + 13, ang, d % 30 === 0 ? 'd-tick major' : 'd-tick');
+  }
+  // range rings, crosshair and range labels
+  let grid = `<circle class="d-glass" cx="${c}" cy="${c}" r="${f(R)}"/>`;
+  for (const v of [25, 50, 75]) grid += `<circle class="d-ring" cx="${c}" cy="${c}" r="${f(rr(v))}"/>`;
+  grid += `<circle class="d-ring edge" cx="${c}" cy="${c}" r="${f(R)}"/>`;
+  for (let k = 0; k < 4; k++) grid += ln(r0, R, UP + (k * Math.PI) / 2, 'd-cross');
+  for (let k = 0; k < 4; k++) grid += ln(r0, R, UP + Math.PI / 4 + (k * Math.PI) / 2, 'd-cross faint');
+  let rangeLbl = '';
+  for (const v of [25, 50, 75, 100]) {
+    const [lx, ly] = pol(rr(v), UP + 0.13);
+    rangeLbl += `<text class="d-range-n" x="${f(lx)}" y="${f(ly + 3)}" text-anchor="middle">${v}</text>`;
+  }
+
+  const n = areas.length, span = TAU / n, gap = Math.min(0.045, span * 0.05);
+  let defs = '', sectors = '', contacts = '', band = '', feet = '';
+  areas.forEach((a, i) => {
+    const hue = areaColor(a);
+    const a0 = UP - span / 2 + i * span + gap, a1 = a0 + span - 2 * gap, mid = (a0 + a1) / 2;
+    const lvl = exactLevel(a), rl = rr(lvl);
+    defs += `<pattern id="dh${a.id}" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(${f(((mid * 180) / Math.PI) + 45)})"><line x1="0" y1="0" x2="0" y2="4.5" stroke="${esc(hue)}" stroke-width="1"/></pattern>`;
+    // sector edges, then the hatched return out to the level with a hard edge and end brackets
+    let sg = ln(r0, R, a0, 'd-edge') + ln(r0, R, a1, 'd-edge');
+    if (lvl > 0.05) {
+      sg += `<path class="d-wash" d="${sector(r0, rl, a0, a1)}"/><path class="d-hatch" d="${sector(r0, rl, a0, a1)}" fill="url(#dh${a.id})"/>`
+        + `<path class="d-front" d="${arc(rl, a0, a1)}"/>` + ln(rl - 5, rl + 5, a0, 'd-bracket') + ln(rl - 5, rl + 5, a1, 'd-bracket');
+    }
+    sectors += `<g style="${cvar(a)}">${sg}</g>`;
+    // the area's band on the bezel
+    band += `<g style="${cvar(a)}"><path class="d-band" d="${sector(Rb + 1.5, Rb + 4.5, a0, a1)}"/></g>`;
+    // bearings (one per tracked value) and their milestones as contacts
+    const mets = a.metrics;
+    const k = mets.length, inset = (a1 - a0) * (k > 1 ? 0.1 : 0.5);
+    let cg = '';
+    mets.forEach((m, j) => {
+      const ang = k === 1 ? mid : a0 + inset + ((a1 - a0 - 2 * inset) * j) / (k - 1);
+      const sc = score(m, m.current_value);
+      cg += ln(r0, R, ang, 'd-bearing');
+      if (sc > 0.2) cg += ln(r0, rr(sc), ang, 'd-prog') + `<circle class="d-head" cx="${f(pol(rr(sc), ang)[0])}" cy="${f(pol(rr(sc), ang)[1])}" r="1.8"/>`;
+      const list = metricMilestones(m);
+      const next = list.find((x) => !x.achieved_at);
+      for (const x2 of list) {
+        const r = rr(score(m, x2.target_value));
+        cg += `<path class="d-ms${x2.achieved_at ? ' done' : x2 === next ? ' next' : ''}" d="${diamond(r, ang, x2.achieved_at ? 3.4 : 3)}"><title>${esc(x2.title)}${x2.achieved_at ? ' · reached' : ''}</title></path>`;
+        if (x2 === next) { const [px, py] = pol(r, ang); cg += `<circle class="d-lock" cx="${f(px)}" cy="${f(py)}" r="5.6"/>`; }
+      }
+    });
+    const loose = S.milestones.filter((m) => m.area_id === a.id && !(m.metric_id && m.target_value != null && mets.some((t) => t.id === m.metric_id)));
+    loose.forEach((m, j) => {
+      const r = m.target_level ? rr(m.target_level) : R - 6;
+      const ang = m.target_level ? mid : a0 + ((a1 - a0) * (j + 1)) / (loose.length + 1);
+      cg += `<path class="d-ms${m.achieved_at ? ' done' : ''}" d="${diamond(r, ang, 3)}"><title>${esc(m.title)}${m.achieved_at ? ' · reached' : ''}</title></path>`;
+    });
+    contacts += `<g style="${cvar(a)}">${cg}</g>`;
+    const [gx, gy] = pol(Rb + 27, mid);
+    feet += `<g style="${cvar(a)}"><use href="#g-${glyphKey(a) || 'peak'}" class="d-glyph" x="${f(gx - 7.5)}" y="${f(gy - 7.5)}" width="15" height="15"/></g>`;
+  });
+
+  // sweep: a phosphor beam with a fading trail
+  let trail = '';
+  const steps = 14, trailSpan = 0.62;
+  for (let k = 0; k < steps; k++) {
+    const b1 = UP - (k * trailSpan) / steps, b0 = b1 - trailSpan / steps - 0.004;
+    trail += `<path d="${sector(r0, R, b0, b1)}" fill-opacity="${(0.13 * (1 - k / steps) ** 1.6).toFixed(3)}"/>`;
+  }
+  const sweep = `<g class="d-sweep" style="transform-origin:${c}px ${c}px">${trail}${ln(r0, R, UP, 'd-beam')}</g>`;
+
+  const overall = Number(S.overall_level) || 0, ro = rr(overall);
+  const datum = `<circle class="d-datum" cx="${c}" cy="${c}" r="${f(ro)}"/>`;
+  // reticle hub
+  let hub = `<circle class="d-hub" cx="${c}" cy="${c}" r="${f(r0)}"/>`;
+  for (let k = 0; k < 4; k++) hub += ln(r0, r0 + 5, UP + (k * Math.PI) / 2, "d-reticle");
+  const hubFont = Math.min(13, r0 * 0.6);
+  hub += `<text class="d-hub-n" x="${c}" y="${f(c + hubFont * 0.36)}" text-anchor="middle" style="font-size:${f(hubFont)}px">${overall.toFixed(1)}</text>`;
+
+  const reached = S.milestones.filter((m) => m.achieved_at).length;
+  const cb = (x, y, dx, dy) => `<path class="d-corner" d="M${x},${y + dy * 12}V${y}H${x + dx * 12}"/>`;
+  const hud = cb(1, 1, 1, 1) + cb(size - 1, 1, -1, 1) + cb(1, size - 1, 1, -1) + cb(size - 1, size - 1, -1, -1)
+    + `<text class="d-hud" x="8" y="20"><tspan class="w">AREAS</tspan><tspan class="n" x="8" dy="14">${String(n).padStart(2, '0')}</tspan></text>`
+    + `<text class="d-hud" x="${size - 8}" y="20" text-anchor="end"><tspan class="w">MILESTONES</tspan><tspan class="n" x="${size - 8}" dy="14">${reached}/${S.milestones.length}</tspan></text>`
+    + `<text class="d-hud" x="8" y="${size - 22}"><tspan class="w">OVERALL</tspan><tspan class="n" x="8" dy="14">${overall.toFixed(1)}</tspan></text>`
+    + `<text class="d-hud" x="${size - 8}" y="${size - 22}" text-anchor="end"><tspan class="w">RANGE</tspan><tspan class="n" x="${size - 8}" dy="14">0–100</tspan></text>`;
+
+  host.innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+    <defs>${defs}</defs>${hud}${grid}${bezel}${band}${sectors}${sweep}${contacts}${rangeLbl}${datum}${hub}${feet}</svg>`;
+  const reachedOf = (a) => { const all = S.milestones.filter((m) => m.area_id === a.id); return [all.filter((m) => m.achieved_at), all]; };
+  host.setAttribute('aria-label', areas.map((a) => { const [d, t] = reachedOf(a); return `${a.name} level ${exactLevel(a).toFixed(1)}, ${d.length} of ${t.length} milestones`; }).join('; ') + `. Overall ${overall.toFixed(1)}.`);
+  $('#discLegend').innerHTML = areas.map((a) => {
+    const [d, t] = reachedOf(a);
+    const ticks = t.length ? `<div class="dl-ticks" aria-hidden="true">${t.map((m) => `<i${m.achieved_at ? ' class="on"' : ''}></i>`).join('')}</div>` : '<span class="dl-none">No milestones yet</span>';
+    return `<div class="dl-row" style="${cvar(a)}"><span class="dl-name">${glyph(a)}${esc(a.name)}</span>
+      <span class="dl-lvl num">${exactLevel(a).toFixed(1)}</span>
+      ${ticks}<span class="dl-ms">${t.length ? `<span class="num">${d.length}/${t.length}</span>` : ''}</span></div>`;
+  }).join('');
 }
 
 function pickers(form, iconKey, color) {
@@ -327,7 +645,15 @@ function questRow(q, full = false) {
 function updateMilestoneMetrics() {
   const aid = Number($('#msArea').value);
   const a = areaById(aid);
-  $('#msMetric').innerHTML = '<option value="">(none)</option>' + (a ? a.metrics.map((m) => `<option value="${m.id}">${esc(m.name)} (${esc(m.unit)})</option>`).join('') : '');
+  const keep = $('#msMetric').value;
+  $('#msMetric').innerHTML = '<option value="">(none)</option>' + (a ? a.metrics.map((m) => `<option value="${m.id}">${esc(m.name)}${m.unit ? ' (' + esc(m.unit) + ')' : ''}</option>`).join('') : '');
+  if (keep && a?.metrics.some((m) => String(m.id) === keep)) $('#msMetric').value = keep;
+  updateTargetHint();
+}
+function updateTargetHint() {
+  const m = metricById(Number($('#msMetric').value));
+  $('#msTargetHint').textContent = m ? (m.fmt === 'time' ? 'a time like 3:45' : m.unit || '') : 'pick a value first';
+  $('#msTarget').placeholder = m ? plainVal(m, m.level100_value) : '';
 }
 
 async function loadAssessHistory() {
@@ -378,7 +704,24 @@ document.addEventListener('click', async (ev) => {
     else if (b.id === 'restoreStarterBtn') {
       const r = await api('/starter', { method: 'POST' }); toast(r.added.length ? 'Restored ' + r.added.map(esc).join(', ') : `Restored ${r.actions_added} XP actions`); await refresh();
     }
-    else if (b.id === 'starterBtn') { await api('/starter', { method: 'POST' }); toast('Starter areas loaded'); await refresh(); }
+    else if (b.id === 'starterBtn') {
+      await api('/starter', { method: 'POST' });
+      await api('/milestones/pack', { method: 'POST' }).catch(() => {});
+      toast('Starter areas and milestones loaded'); await refresh();
+    }
+    else if (b.id === 'packBtn') {
+      const r = await api('/milestones/pack', { method: 'POST' });
+      toast(`Added ${r.milestones_added} milestones` + (r.metrics_added ? ` and ${r.metrics_added} tracked values` : ''), 'levelup', 'i-summit'); await refresh();
+    }
+    else if (d.range) { msRange = d.range; localStorage.setItem('lq-ms-range', msRange); renderMilestones(); }
+    else if (d.nudge) {
+      const form = b.closest('form'); const m = metricById(Number(form.dataset.metric)); const inp = form.elements.v;
+      const cur = parseVal(m, inp.value) ?? m.current_value ?? m.level0_value;
+      const nv = Math.round((cur + Number(d.nudge) * (m.step || 1)) * 1000) / 1000;
+      inp.value = plainVal(m, nv); inp.focus();
+    }
+    else if (d.add) { const m = metricById(Number(b.closest('form').dataset.metric)); await saveValue(m, { add: Number(d.add) }); }
+    else if (d.delValue) { if (confirm('Delete this value?')) { await api('/metric-values/' + d.delValue, { method: 'DELETE' }); toast('Value deleted'); await refresh(); } }
     else if (b.id === 'exportBtn') {
       const data = await api('/export');
       const a = document.createElement('a');
@@ -387,6 +730,14 @@ document.addEventListener('click', async (ev) => {
     }
   } catch (e) { console.error(e); }
 });
+
+async function saveValue(m, body) {
+  const r = await api(`/metrics/${m.id}/values`, { body });
+  if (r.milestones?.length || r.level_up || r.level_down) feedback(r);
+  else if (r.xp_delta < 0) toast(`${esc(m.name)}: ${valHTML(m, r.current_value)} · milestone taken back`, 'loss', 'i-down');
+  else toast(`${esc(m.name)}: ${valHTML(m, r.current_value)}`);
+  await refresh();
+}
 
 function onSubmit(sel, fn) {
   document.addEventListener('submit', async (ev) => {
@@ -398,7 +749,35 @@ function onSubmit(sel, fn) {
 
 onSubmit('#customLog', async (f) => { feedback(await api('/log', { body: formData(f) })); f.reset(); await refresh(); });
 onSubmit('#questForm', async (f) => { await api('/quests', { body: formData(f) }); f.reset(); toast('Quest created'); await refresh(); });
-onSubmit('#milestoneForm', async (f) => { const r = await api('/milestones', { body: formData(f) }); f.reset(); toast(r.achieved_now?.length ? 'Already achieved' : 'Milestone created', r.achieved_now?.length ? 'levelup' : '', r.achieved_now?.length ? 'i-summit' : 'i-check'); await refresh(); });
+onSubmit('form.t-update', async (f) => {
+  const m = metricById(Number(f.dataset.metric));
+  const v = parseVal(m, f.elements.v.value);
+  if (v == null) { toast('Enter a number' + (m.fmt === 'time' ? ' or a time like 4:35' : ''), 'loss', 'i-x'); return; }
+  await saveValue(m, m.kind === 'count' ? { add: v } : { value: v });
+});
+onSubmit('form.t-past', async (f) => {
+  const m = metricById(Number(f.dataset.metric));
+  const v = parseVal(m, f.elements.v.value);
+  if (v == null) { toast('Enter a number' + (m.fmt === 'time' ? ' or a time like 4:35' : ''), 'loss', 'i-x'); return; }
+  openHist.add(m.id);
+  await saveValue(m, { value: v, day: f.elements.day.value });
+});
+onSubmit('#trackForm', async (f) => {
+  const o = formData(f);
+  const m = { fmt: o.fmt || '' };
+  const l0 = parseVal(m, f.elements.level0_value.value), l100 = parseVal(m, f.elements.level100_value.value);
+  if (l0 == null || l100 == null || l0 === l100) { toast('Give a starting value and a different goal', 'loss', 'i-x'); return; }
+  await api('/metrics', { body: { area_id: o.area_id, name: o.name, unit: o.unit || '', kind: o.kind, fmt: o.fmt || '', step: o.step || null, level0_value: l0, level100_value: l100 } });
+  f.reset(); toast('Now tracking ' + esc(o.name)); await refresh();
+});
+onSubmit('#milestoneForm', async (f) => {
+  const body = formData(f);
+  const met = metricById(body.metric_id);
+  if (f.elements.target_value.value.trim()) {
+    body.target_value = parseVal(met, f.elements.target_value.value);
+    if (body.target_value == null) { toast('Target is not a number', 'loss', 'i-x'); return; }
+  }
+  const r = await api('/milestones', { body }); f.reset(); toast(r.achieved_now?.length ? 'Already achieved' : 'Milestone created', r.achieved_now?.length ? 'levelup' : '', r.achieved_now?.length ? 'i-summit' : 'i-check'); await refresh(); });
 onSubmit('#areaForm', async (f) => { await api('/areas', { body: formData(f) }); f.reset(); f.querySelector('input').blur(); toast('Area added'); await refresh(); });
 onSubmit('.area-edit', async (f) => {
   const a = areaById(Number(f.dataset.id));
@@ -410,7 +789,7 @@ onSubmit('#metricForm', async (f) => { await api('/metrics', { body: formData(f)
 onSubmit('#actionForm', async (f) => { await api('/actions', { body: formData(f) }); const aid = f.area_id.value; f.reset(); f.area_id.value = aid; await refresh(); });
 onSubmit('form.assess', async (f, submitter) => {
   const values = {};
-  $$('input', f).forEach((i) => { if (i.value !== '') values[i.name.slice(1)] = Number(i.value); });
+  $$('input', f).forEach((i) => { if (i.value !== '') { const v = parseVal(metricById(Number(i.name.slice(1))), i.value); if (v != null) values[i.name.slice(1)] = v; } });
   const set = !submitter || submitter.value !== 'record';
   const r = await api('/assessment', { body: { area_id: Number(f.dataset.area), values, set_level: set } });
   toast(`Assessed level <span class="num">${r.level.toFixed(1)}</span>` + (set ? ` · game level <span class="num">${r.level_after}</span>` : ''), 'levelup', 'i-gauge');
@@ -420,7 +799,14 @@ onSubmit('#loginForm', async () => {
   try { await api('/login', { body: { password: $('#pw').value } }); $('#login').classList.add('hidden'); start(); }
   catch { $('#loginErr').textContent = 'Wrong password'; }
 });
-document.addEventListener('change', (ev) => { if (ev.target.id === 'msArea') updateMilestoneMetrics(); });
+document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'msArea') updateMilestoneMetrics();
+  if (ev.target.id === 'msMetric') updateTargetHint();
+});
+document.addEventListener('toggle', (ev) => {
+  const h = ev.target.dataset?.hist; if (!h) return;
+  if (ev.target.open) openHist.add(Number(h)); else openHist.delete(Number(h));
+}, true);
 $('#importFile').addEventListener('change', async (ev) => {
   const file = ev.target.files[0]; if (!file) return;
   if (!confirm('Restoring replaces ALL current data. Continue?')) return;
@@ -428,7 +814,7 @@ $('#importFile').addEventListener('change', async (ev) => {
 });
 
 let resizeT;
-window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => S && renderRange(), 120); });
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S) { renderRange(); renderDisc(); renderCharts(); } }, 120); });
 
 function showTab(name) {
   if (!$('#tab-' + name)) name = 'home';
@@ -436,7 +822,8 @@ function showTab(name) {
   $$('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + name));
   history.replaceState(null, '', '#' + name);
   window.scrollTo(0, 0);
-  if (name === 'home' && S) renderRange();
+  if (name === 'home' && S) { renderRange(); renderDisc(); }
+  if (name === 'milestones' && S) renderCharts();
 }
 
 function showLogin() { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); }

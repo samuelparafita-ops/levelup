@@ -38,8 +38,13 @@ CREATE TABLE IF NOT EXISTS metrics (
   id INTEGER PRIMARY KEY, area_id INTEGER NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
   name TEXT NOT NULL, unit TEXT DEFAULT '', level0_value REAL NOT NULL, level100_value REAL NOT NULL,
   level0_label TEXT DEFAULT '', level100_label TEXT DEFAULT '', weight REAL NOT NULL DEFAULT 1,
-  current_value REAL
+  current_value REAL, step REAL, kind TEXT NOT NULL DEFAULT 'measure', fmt TEXT NOT NULL DEFAULT '', key TEXT
 );
+CREATE TABLE IF NOT EXISTS metric_values (
+  id INTEGER PRIMARY KEY, metric_id INTEGER NOT NULL REFERENCES metrics(id) ON DELETE CASCADE,
+  day TEXT NOT NULL, value REAL NOT NULL, created_at TEXT NOT NULL, UNIQUE(metric_id, day)
+);
+CREATE TABLE IF NOT EXISTS flags (name TEXT PRIMARY KEY, set_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assessments (
   id INTEGER PRIMARY KEY, area_id INTEGER NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
   level REAL NOT NULL, details TEXT NOT NULL, taken_at TEXT NOT NULL
@@ -58,7 +63,7 @@ CREATE TABLE IF NOT EXISTS milestones (
   id INTEGER PRIMARY KEY, area_id INTEGER REFERENCES areas(id) ON DELETE CASCADE,
   title TEXT NOT NULL, description TEXT DEFAULT '', target_level INTEGER,
   metric_id INTEGER REFERENCES metrics(id) ON DELETE SET NULL, target_value REAL,
-  xp_reward INTEGER NOT NULL DEFAULT 200, achieved_at TEXT, weight REAL NOT NULL DEFAULT 1
+  xp_reward INTEGER NOT NULL DEFAULT 200, achieved_at TEXT, weight REAL NOT NULL DEFAULT 1, key TEXT
 );
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY, area_id INTEGER REFERENCES areas(id) ON DELETE CASCADE,
@@ -77,20 +82,38 @@ def iso(dt: Optional[datetime] = None) -> str:
     return (dt or now()).isoformat(timespec="seconds")
 
 
+def today_str() -> str:
+    return now().date().isoformat()
+
+
 def init_db(path: str = None) -> None:
     p = Path(path or DB_PATH)
     p.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(p) as c:
         c.executescript(SCHEMA)
         migrate(c)
+        auto_seed_pack(c)
 
 
 def migrate(c) -> None:
     """Bring older databases up to the 60/40 milestone/quest split (idempotent)."""
     c.row_factory = sqlite3.Row
     area_cols = {r[1] for r in c.execute("PRAGMA table_info(areas)")}
-    if "weight" not in {r[1] for r in c.execute("PRAGMA table_info(milestones)")}:
+    ms_cols = {r[1] for r in c.execute("PRAGMA table_info(milestones)")}
+    if "weight" not in ms_cols:
         c.execute("ALTER TABLE milestones ADD COLUMN weight REAL NOT NULL DEFAULT 1")
+    if "key" not in ms_cols:
+        c.execute("ALTER TABLE milestones ADD COLUMN key TEXT")
+    met_cols = {r[1] for r in c.execute("PRAGMA table_info(metrics)")}
+    for col, ddl in (("step", "REAL"), ("kind", "TEXT NOT NULL DEFAULT 'measure'"),
+                     ("fmt", "TEXT NOT NULL DEFAULT ''"), ("key", "TEXT")):
+        if col not in met_cols:
+            c.execute(f"ALTER TABLE metrics ADD COLUMN {col} {ddl}")
+    # metrics measured before the value history existed start their history with that value
+    for m in c.execute("SELECT id, current_value FROM metrics WHERE current_value IS NOT NULL AND id NOT IN"
+                       " (SELECT metric_id FROM metric_values)").fetchall():
+        c.execute("INSERT INTO metric_values(metric_id, day, value, created_at) VALUES (?,?,?,?)",
+                  (m[0], today_str(), m[1], iso()))
     if "quest_xp" in area_cols:
         return
     c.execute("ALTER TABLE areas ADD COLUMN base_xp INTEGER NOT NULL DEFAULT 0")
@@ -227,29 +250,60 @@ def change_xp(c, area_id: Optional[int], delta: int, kind: str, title: str, ref_
     return result
 
 
+def higher_is_better(met) -> bool:
+    return met["level100_value"] >= met["level0_value"]
+
+
+def metric_best(c, met) -> Optional[float]:
+    """Best value ever recorded for a metric (highest, or lowest when lower is better)."""
+    agg = "MAX" if higher_is_better(met) else "MIN"
+    r = c.execute(f"SELECT {agg}(value) FROM metric_values WHERE metric_id=?", (met["id"],)).fetchone()[0]
+    vals = [v for v in (r, met["current_value"]) if v is not None]
+    if not vals:
+        return None
+    return max(vals) if higher_is_better(met) else min(vals)
+
+
+def milestone_met(c, m: dict, lvl: int) -> bool:
+    if m["target_level"] is not None and lvl >= m["target_level"]:
+        return True
+    if m["metric_id"] is not None and m["target_value"] is not None:
+        met = c.execute("SELECT * FROM metrics WHERE id=?", (m["metric_id"],)).fetchone()
+        if met:
+            best = metric_best(c, met)
+            if best is not None:
+                return best >= m["target_value"] if higher_is_better(met) else best <= m["target_value"]
+    return False
+
+
 def check_milestones(c, area_id: int) -> list[dict]:
-    """Auto-achieve milestones whose target level or metric target is met.
+    """Auto-achieve milestones whose target level or metric target is met (best value ever counts).
 
     Repeats because a milestone's XP can lift the area past a level milestone."""
     hit = []
     while True:
         lvl = game.level_from_xp(sync_area(c, area_id))
-        new = []
-        for m in rows(c.execute("SELECT * FROM milestones WHERE area_id=? AND achieved_at IS NULL", (area_id,))):
-            ok = False
-            if m["target_level"] is not None and lvl >= m["target_level"]:
-                ok = True
-            if m["metric_id"] is not None and m["target_value"] is not None:
-                met = c.execute("SELECT * FROM metrics WHERE id=?", (m["metric_id"],)).fetchone()
-                if met and met["current_value"] is not None:
-                    higher_better = met["level100_value"] >= met["level0_value"]
-                    v = met["current_value"]
-                    ok = ok or (v >= m["target_value"] if higher_better else v <= m["target_value"])
-            if ok:
-                new.append(achieve_milestone(c, m))
+        new = [achieve_milestone(c, m) for m in
+               rows(c.execute("SELECT * FROM milestones WHERE area_id=? AND achieved_at IS NULL", (area_id,)))
+               if milestone_met(c, m, lvl)]
         if not new:
             return hit
         hit += new
+
+
+def recheck_metric(c, metric_id: int) -> None:
+    """After a value is corrected or removed, take back metric milestones it no longer reaches."""
+    for m in rows(c.execute("SELECT * FROM milestones WHERE metric_id=? AND achieved_at IS NOT NULL", (metric_id,))):
+        lvl = game.level_from_xp(sync_area(c, m["area_id"])) if m["area_id"] else 0
+        if milestone_met(c, m, lvl):
+            continue
+        c.execute("UPDATE milestones SET achieved_at=NULL WHERE id=?", (m["id"],))
+        ev = c.execute("SELECT id FROM events WHERE kind='milestone' AND ref_id=? ORDER BY id DESC LIMIT 1",
+                       (m["id"],)).fetchone()
+        if ev:
+            c.execute("DELETE FROM events WHERE id=?", (ev[0],))
+        if m["area_id"]:
+            sync_area(c, m["area_id"])
 
 
 def achieve_milestone(c, m: dict) -> dict:
@@ -301,7 +355,6 @@ def streak(c) -> int:
     return n
 
 
-init_db()  # after sync_area exists, which migrate() needs
 
 
 # ---------------------------------------------------------------- state
@@ -310,6 +363,12 @@ def state():
     with connect() as c:
         areas = rows(c.execute("SELECT * FROM areas ORDER BY sort, id"))
         metrics = rows(c.execute("SELECT * FROM metrics ORDER BY id"))
+        hist: dict[int, list] = {}
+        for v in c.execute("SELECT id, metric_id, day, value FROM metric_values ORDER BY day, id"):
+            hist.setdefault(v["metric_id"], []).append([v["id"], v["day"], v["value"]])
+        for m in metrics:
+            m["history"] = hist.get(m["id"], [])
+            m["best"] = metric_best(c, m)
         for a in areas:
             a.update(game.progress(a["xp"]))
             a.update(area_split(c, a))
@@ -336,6 +395,7 @@ def state():
             "quests": quests,
             "milestones": milestone_rows(c),
             "events": rows(c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 50")),
+            "today": today_str(),
             "xp_curve": {"factor": game.XP_FACTOR, "max_level": game.MAX_LEVEL,
                          "milestone_share": game.MILESTONE_SHARE, "quest_share": game.QUEST_SHARE},
         }
@@ -408,15 +468,22 @@ class MetricIn(BaseModel):
     level0_label: str = ""
     level100_label: str = ""
     weight: float = Field(1.0, gt=0)
+    step: Optional[float] = Field(None, gt=0)
+    kind: str = Field("measure", pattern="^(measure|count)$")  # count = running total you add to
+    fmt: str = Field("", pattern="^(|time|money)$")  # time values are stored in seconds
+    start_value: Optional[float] = None  # first point of the history; defaults to the level 0 value
 
 
 @app.post("/api/metrics", dependencies=[Depends(require_auth)])
 def create_metric(m: MetricIn):
     with connect() as c:
+        start = m.start_value if m.start_value is not None else m.level0_value
         cur = c.execute(
-            "INSERT INTO metrics(area_id, name, unit, level0_value, level100_value, level0_label, level100_label, weight)"
-            " VALUES (?,?,?,?,?,?,?,?)",
-            (m.area_id, m.name, m.unit, m.level0_value, m.level100_value, m.level0_label, m.level100_label, m.weight))
+            "INSERT INTO metrics(area_id, name, unit, level0_value, level100_value, level0_label, level100_label, weight,"
+            " step, kind, fmt, current_value) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (m.area_id, m.name, m.unit, m.level0_value, m.level100_value, m.level0_label, m.level100_label, m.weight,
+             m.step, m.kind, m.fmt, start))
+        put_value(c, cur.lastrowid, today_str(), start)
         return {"id": cur.lastrowid}
 
 
@@ -424,9 +491,81 @@ def create_metric(m: MetricIn):
 def update_metric(metric_id: int, m: MetricIn):
     with connect() as c:
         c.execute("UPDATE metrics SET area_id=?, name=?, unit=?, level0_value=?, level100_value=?, level0_label=?,"
-                  " level100_label=?, weight=? WHERE id=?",
+                  " level100_label=?, weight=?, step=?, kind=?, fmt=? WHERE id=?",
                   (m.area_id, m.name, m.unit, m.level0_value, m.level100_value, m.level0_label, m.level100_label,
-                   m.weight, metric_id))
+                   m.weight, m.step, m.kind, m.fmt, metric_id))
+        recheck_metric(c, metric_id)
+        check_milestones(c, m.area_id)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- metric values (daily history)
+def put_value(c, metric_id: int, day: str, value: float) -> None:
+    """One value per metric per day: a second update on the same day replaces the first."""
+    c.execute("INSERT INTO metric_values(metric_id, day, value, created_at) VALUES (?,?,?,?)"
+              " ON CONFLICT(metric_id, day) DO UPDATE SET value=excluded.value, created_at=excluded.created_at",
+              (metric_id, day, value, iso()))
+    refresh_current(c, metric_id)
+
+
+def refresh_current(c, metric_id: int) -> None:
+    last = c.execute("SELECT value FROM metric_values WHERE metric_id=? ORDER BY day DESC LIMIT 1",
+                     (metric_id,)).fetchone()
+    if last:
+        c.execute("UPDATE metrics SET current_value=? WHERE id=?", (last[0], metric_id))
+
+
+class ValueIn(BaseModel):
+    value: Optional[float] = None  # the new reading (or the new total)
+    add: Optional[float] = None  # for running totals: amount to add
+    day: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@app.post("/api/metrics/{metric_id}/values", dependencies=[Depends(require_auth)])
+def add_value(metric_id: int, body: ValueIn):
+    with connect() as c:
+        met = c.execute("SELECT * FROM metrics WHERE id=?", (metric_id,)).fetchone()
+        if not met:
+            raise HTTPException(404, "Metric not found")
+        day = body.day or today_str()
+        if day > today_str():
+            raise HTTPException(400, "That day is in the future")
+        if body.add is not None:
+            prev = c.execute("SELECT value FROM metric_values WHERE metric_id=? AND day<=? ORDER BY day DESC LIMIT 1",
+                             (metric_id, day)).fetchone()
+            start = prev[0] if prev else met["level0_value"]  # before the first entry: the starting value
+            value = start + body.add
+            # later days of a running total move up with it
+            c.execute("UPDATE metric_values SET value=value+? WHERE metric_id=? AND day>?", (body.add, metric_id, day))
+        elif body.value is not None:
+            value = body.value
+        else:
+            raise HTTPException(400, "Give value or add")
+        aid = met["area_id"]
+        before = c.execute("SELECT xp FROM areas WHERE id=?", (aid,)).fetchone()[0]
+        put_value(c, metric_id, day, value)
+        recheck_metric(c, metric_id)
+        hit = check_milestones(c, aid)
+        after = c.execute("SELECT xp FROM areas WHERE id=?", (aid,)).fetchone()[0]
+        lb, la = game.level_from_xp(before), game.level_from_xp(after)
+        cur = c.execute("SELECT current_value FROM metrics WHERE id=?", (metric_id,)).fetchone()[0]
+        return {"value": value, "day": day, "current_value": cur, "milestones": hit, "xp_delta": after - before,
+                "level_before": lb, "level_after": la, "level_up": la > lb, "level_down": la < lb}
+
+
+@app.delete("/api/metric-values/{value_id}", dependencies=[Depends(require_auth)])
+def delete_value(value_id: int):
+    with connect() as c:
+        v = c.execute("SELECT v.metric_id, m.area_id FROM metric_values v JOIN metrics m ON m.id=v.metric_id"
+                      " WHERE v.id=?", (value_id,)).fetchone()
+        if not v:
+            raise HTTPException(404, "Value not found")
+        c.execute("DELETE FROM metric_values WHERE id=?", (value_id,))
+        if not c.execute("SELECT 1 FROM metric_values WHERE metric_id=?", (v[0],)).fetchone():
+            c.execute("UPDATE metrics SET current_value=NULL WHERE id=?", (v[0],))
+        refresh_current(c, v[0])
+        recheck_metric(c, v[0])
+        sync_area(c, v[1])
     return {"ok": True}
 
 
@@ -454,7 +593,8 @@ def take_assessment(body: AssessmentIn):
         if not result["breakdown"]:
             raise HTTPException(400, "No metric values given")
         for mid, v in body.values.items():
-            c.execute("UPDATE metrics SET current_value=? WHERE id=? AND area_id=?", (v, mid, body.area_id))
+            if any(m["id"] == mid for m in metrics):
+                put_value(c, mid, today_str(), v)
         c.execute("INSERT INTO assessments(area_id, level, details, taken_at) VALUES (?,?,?,?)",
                   (body.area_id, result["level"], json.dumps(result["breakdown"]), iso()))
         c.execute("UPDATE areas SET assessed_level=? WHERE id=?", (result["level"], body.area_id))
@@ -699,7 +839,7 @@ def manual_achieve(mid: int):
 
 
 # ---------------------------------------------------------------- backup / starter
-TABLES = ["areas", "metrics", "assessments", "actions", "quests", "milestones", "events"]
+TABLES = ["areas", "metrics", "metric_values", "assessments", "actions", "quests", "milestones", "events"]
 
 
 @app.get("/api/export", dependencies=[Depends(require_auth)])
@@ -803,6 +943,138 @@ def reset_xp(body: ResetIn):
     return {"ok": True, "areas": len(ids)}
 
 
+# ---------------------------------------------------------------- milestone pack
+# Samu's tracked values (design spec 4.3/4.4): starter value = level 0, last milestone = level 100.
+PACK_AREAS = {
+    "physique": ("Physique", "strength", "#4ddae9", ("physique", "body", "strength", "gym", "fitness")),
+    "money": ("Money", "gem", "#4fd9b4", ("money", "business", "finance", "wealth", "income")),
+    "skills": ("Skills", "spark", "#ba93fb", ("skill", "mind", "learn")),
+}
+PALETTE = ["#fcba43", "#4ddae9", "#ba93fb", "#f886bb", "#71b5ff", "#cee747", "#4fd9b4"]
+#   key, area, name, unit, level 0, level 100, kind, fmt, step, name aliases, milestone targets
+PACK = [
+    ("bench", "physique", "Bench press (6 reps)", "kg", 85, 150, "measure", "", 2.5, ("bench",), [100, 120, 140, 150]),
+    ("deadlift", "physique", "Deadlift (6 reps)", "kg", 160, 200, "measure", "", 2.5, ("deadlift",), [180, 200]),
+    ("squat", "physique", "Squat (6 reps)", "kg", 110, 180, "measure", "", 2.5, ("squat",), [140, 160, 180]),
+    ("shoulder_press", "physique", "Shoulder press (6 reps)", "kg", 50, 90, "measure", "", 2.5,
+     ("shoulder", "overhead", "ohp", "military"), [60, 70, 80, 90]),
+    ("barbell_row", "physique", "Barbell row (6 reps)", "kg", 100, 140, "measure", "", 2.5, ("row",), [120, 140]),
+    ("run_1k", "physique", "1 km run", "", 300, 210, "measure", "time", 5, ("1km", "1k"), [240, 210]),
+    ("run_5k", "physique", "5 km run", "", 2100, 1320, "measure", "time", 15, ("5km", "5k"), [1500, 1320]),
+    ("run_10k", "physique", "10 km run", "", 4800, 2700, "measure", "time", 30, ("10km", "10k"), [3000, 2700]),
+    ("body_fat", "physique", "Body fat", "%", 18, 12, "measure", "", 0.1, ("bodyfat", "fat"), [15, 12]),
+    ("body_weight", "physique", "Body weight", "kg", 86, 90, "measure", "", 0.1, ("weight",), [88, 90]),
+    ("earnings", "money", "Monthly earnings", "€", 0, 100000, "measure", "money", 500,
+     ("earning", "income", "revenue"), [1000, 5000, 10000, 25000, 50000, 100000]),
+    ("outreach", "money", "Outreaches", "", 0, 100, "count", "", 1, ("outreach", "contact"), [10, 25, 50, 100]),
+    ("deals", "money", "Deals closed", "", 0, 5, "count", "", 1, ("deal",), [1, 2, 3, 4, 5]),
+    ("pages", "skills", "Pages read", "pages", 0, 40000, "count", "", 20, ("page", "book", "read"),
+     [4000, 10000, 20000, 40000]),
+]
+
+
+def _clock(sec: float) -> str:
+    sec = int(round(sec))
+    h, m, s = sec // 3600, sec % 3600 // 60, sec % 60
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def pack_title(key: str, name: str, unit: str, target: float) -> str:
+    base = name.split(" (")[0]
+    if key.startswith("run_"):
+        return f"{base} in {_clock(target)}"
+    if key == "earnings":
+        return f"Earn €{target:,.0f} in a month"
+    if key == "outreach":
+        return f"{target:,.0f} outreaches"
+    if key == "deals":
+        return "First deal closed" if target == 1 else f"{target:.0f} deals closed"
+    if key == "pages":
+        return f"{target / 400:,.0f} books read ({target:,.0f} pages)"
+    if key == "body_weight":
+        return f"Body weight {target:g} kg"
+    return f"{base} {target:g}{'' if unit == '%' else ' '}{unit}"
+
+
+def seed_pack(c) -> dict:
+    """Add the tracked values and milestones that are missing. Never changes what is already there,
+    except that a matching hand-made metric gets the pack's step and format."""
+    c.row_factory = sqlite3.Row
+    areas = rows(c.execute("SELECT id, name, color FROM areas ORDER BY sort, id"))
+    out = {"areas_added": [], "metrics_added": 0, "milestones_added": 0}
+    area_ids: dict[str, int] = {}
+    for akey in dict.fromkeys(p[1] for p in PACK):
+        name, glyph, color, hints = PACK_AREAS[akey]
+        hit = next((a for a in areas if any(h in _norm(a["name"]) for h in hints)), None)
+        if hit:
+            area_ids[akey] = hit["id"]
+            continue
+        used = {str(a["color"]).lower() for a in areas}
+        color = color if color not in used else next((x for x in PALETTE if x not in used), color)
+        sort = (c.execute("SELECT COALESCE(MAX(sort), 0) FROM areas").fetchone()[0] or 0) + 1
+        aid = c.execute("INSERT INTO areas(name, icon, color, description, sort, created_at) VALUES (?,?,?,?,?,?)",
+                        (name, glyph, color, "", sort, iso())).lastrowid
+        areas.append({"id": aid, "name": name, "color": color})
+        area_ids[akey] = aid
+        out["areas_added"].append(name)
+    for key, akey, name, unit, l0, l100, kind, fmt, step, aliases, targets in PACK:
+        aid = area_ids[akey]
+        mets = rows(c.execute("SELECT * FROM metrics WHERE area_id=?", (aid,)))
+        met = next((m for m in mets if m["key"] == key), None) or next(
+            (m for m in mets if not m["key"] and any(al in _norm(m["name"]) for al in aliases)), None)
+        if met:
+            c.execute("UPDATE metrics SET key=?, step=COALESCE(step, ?), fmt=CASE WHEN fmt='' THEN ? ELSE fmt END,"
+                      " kind=CASE WHEN kind='measure' THEN ? ELSE kind END WHERE id=?",
+                      (key, step, fmt, kind, met["id"]))
+            mid = met["id"]
+            if met["current_value"] is None:
+                put_value(c, mid, today_str(), met["level0_value"])
+        else:
+            mid = c.execute("INSERT INTO metrics(area_id, name, unit, level0_value, level100_value, weight, step, kind,"
+                            " fmt, key, current_value) VALUES (?,?,?,?,?,1,?,?,?,?,?)",
+                            (aid, name, unit, l0, l100, step, kind, fmt, key, l0)).lastrowid
+            put_value(c, mid, today_str(), l0)
+            out["metrics_added"] += 1
+        have = rows(c.execute("SELECT key, target_value FROM milestones WHERE metric_id=? OR key LIKE ?",
+                              (mid, key + ":%")))
+        for t in targets:
+            mkey = f"{key}:{t:g}"
+            if any(h["key"] == mkey or (h["target_value"] is not None and abs(h["target_value"] - t) < 1e-9)
+                   for h in have):
+                continue
+            c.execute("INSERT INTO milestones(area_id, title, metric_id, target_value, xp_reward, weight, key)"
+                      " VALUES (?,?,?,?,0,1,?)", (aid, pack_title(key, name, unit, t), mid, t, mkey))
+            out["milestones_added"] += 1
+    for aid in set(area_ids.values()):
+        sync_area(c, aid)
+        check_milestones(c, aid)
+    return out
+
+
+PACK_FLAG = "milestone_pack_v1"
+
+
+def auto_seed_pack(c) -> None:
+    """Once per database: give an app that already has areas the milestone pack on startup."""
+    if c.execute("SELECT 1 FROM flags WHERE name=?", (PACK_FLAG,)).fetchone():
+        return
+    if not c.execute("SELECT 1 FROM areas").fetchone():
+        return  # fresh install: the pack comes with the starter areas or the Milestones button
+    seed_pack(c)
+    c.execute("INSERT INTO flags(name, set_at) VALUES (?,?)", (PACK_FLAG, iso()))
+
+
+@app.post("/api/milestones/pack", dependencies=[Depends(require_auth)])
+def load_pack():
+    """Restore any missing tracked value or milestone from the pack."""
+    with connect() as c:
+        out = seed_pack(c)
+        c.execute("INSERT OR IGNORE INTO flags(name, set_at) VALUES (?,?)", (PACK_FLAG, iso()))
+        if not (out["areas_added"] or out["metrics_added"] or out["milestones_added"]):
+            raise HTTPException(409, "Every milestone from the pack is already there")
+    return {"ok": True, **out}
+
+
 @app.get("/api/health")
 def health():
     """Liveness check for Docker / Easypanel. No auth, no data in the response."""
@@ -820,3 +1092,6 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+init_db()  # last, so migrate() and the milestone pack can use every helper above
