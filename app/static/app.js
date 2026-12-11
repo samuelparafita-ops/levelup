@@ -499,73 +499,126 @@ function drawChart(host, m, a) {
 }
 
 // ---------------------------------------------------------------- disc
+// A radar scope: each area is a sector, hatched out to its level; tracked values are bearings,
+// their milestones the contacts along them. The overall level is the dashed ring.
 function renderDisc() {
   const host = $('#disc');
   const areas = S.areas;
   $('#discPanel').classList.toggle('hidden', !areas.length);
   if (!areas.length) { host.innerHTML = ''; return; }
-  const size = Math.max(260, Math.min(440, host.clientWidth || 360));
-  const c = size / 2, Rout = c - 30, r0 = Rout * 0.17;
-  const rr = (l) => r0 + (Rout - r0) * Math.max(0, Math.min(100, l)) / 100;
+  const size = Math.max(300, Math.min(500, host.clientWidth || 380));
+  const c = size / 2, Rb = c - 40, R = Rb - 8, r0 = Math.max(19, R * 0.16);
+  const rr = (l) => r0 + (R - r0) * Math.max(0, Math.min(100, l)) / 100;
   const pol = (r, ang) => [c + r * Math.cos(ang), c + r * Math.sin(ang)];
   const f = (n) => n.toFixed(1);
   const P = (r, ang) => pol(r, ang).map(f).join(',');
+  const ln = (r1, r2, ang, cls) => `<line class="${cls}" x1="${f(pol(r1, ang)[0])}" y1="${f(pol(r1, ang)[1])}" x2="${f(pol(r2, ang)[0])}" y2="${f(pol(r2, ang)[1])}"/>`;
   const sector = (ri, ro, a0, a1) => {
     const lg = a1 - a0 > Math.PI ? 1 : 0;
     return `M${P(ri, a0)}L${P(ro, a0)}A${f(ro)},${f(ro)} 0 ${lg} 1 ${P(ro, a1)}L${P(ri, a1)}A${f(ri)},${f(ri)} 0 ${lg} 0 ${P(ri, a0)}Z`;
   };
   const arc = (r, a0, a1) => `M${P(r, a0)}A${f(r)},${f(r)} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${P(r, a1)}`;
-  const diamond = (r, ang, s = 4.4) => { const [px, py] = pol(r, ang); return `M${f(px)},${f(py - s)}L${f(px + s)},${f(py)}L${f(px)},${f(py + s)}L${f(px - s)},${f(py)}Z`; };
+  const diamond = (r, ang, s) => { const [px, py] = pol(r, ang); return `M${f(px)},${f(py - s)}L${f(px + s)},${f(py)}L${f(px)},${f(py + s)}L${f(px - s)},${f(py)}Z`; };
+  const TAU = Math.PI * 2, UP = -Math.PI / 2;
 
-  let rings = '';
-  for (let v = 10; v <= 100; v += 10) rings += `<circle class="${v % 50 ? '' : 'strong'}" cx="${c}" cy="${c}" r="${f(rr(v))}"/>`;
-  const n = areas.length, span = (Math.PI * 2) / n, gap = Math.min(0.05, span * 0.06);
-  let slices = '', marks = '', feet = '';
+  // bezel: degree ticks, longer every 10 and 30
+  let bezel = `<circle class="d-bezel" cx="${c}" cy="${c}" r="${f(Rb)}"/><circle class="d-bezel" cx="${c}" cy="${c}" r="${f(Rb + 13)}"/>`;
+  for (let d = 0; d < 360; d += 2) {
+    const ang = UP + (d * Math.PI) / 180;
+    const len = d % 30 === 0 ? 9 : d % 10 === 0 ? 6 : 3;
+    bezel += ln(Rb + 13 - len, Rb + 13, ang, d % 30 === 0 ? 'd-tick major' : 'd-tick');
+  }
+  // range rings, crosshair and range labels
+  let grid = `<circle class="d-glass" cx="${c}" cy="${c}" r="${f(R)}"/>`;
+  for (const v of [25, 50, 75]) grid += `<circle class="d-ring" cx="${c}" cy="${c}" r="${f(rr(v))}"/>`;
+  grid += `<circle class="d-ring edge" cx="${c}" cy="${c}" r="${f(R)}"/>`;
+  for (let k = 0; k < 4; k++) grid += ln(r0, R, UP + (k * Math.PI) / 2, 'd-cross');
+  for (let k = 0; k < 4; k++) grid += ln(r0, R, UP + Math.PI / 4 + (k * Math.PI) / 2, 'd-cross faint');
+  let rangeLbl = '';
+  for (const v of [25, 50, 75, 100]) {
+    const [lx, ly] = pol(rr(v), UP + 0.13);
+    rangeLbl += `<text class="d-range-n" x="${f(lx)}" y="${f(ly + 3)}" text-anchor="middle">${v}</text>`;
+  }
+
+  const n = areas.length, span = TAU / n, gap = Math.min(0.045, span * 0.05);
+  let defs = '', sectors = '', contacts = '', band = '', feet = '';
   areas.forEach((a, i) => {
-    const a0 = -Math.PI / 2 - span / 2 + i * span + gap, a1 = a0 + span - 2 * gap, mid = (a0 + a1) / 2;
-    const lvl = exactLevel(a);
-    let contours = '';
-    for (let v = 10; v < lvl - 1e-9; v += 10) contours += `<path d="${arc(rr(v), a0, a1)}"/>`;
-    slices += `<g style="${cvar(a)}"><path class="d-track" d="${sector(r0, Rout, a0, a1)}"/>
-      ${lvl > 0.05 ? `<path class="d-fill" d="${sector(r0, rr(lvl), a0, a1)}"/><g class="d-contour">${contours}</g><path class="d-ridge" d="${arc(rr(lvl), a0, a1)}"/>` : ''}</g>`;
-    // one spoke per tracked value, its milestones as diamonds along it
+    const hue = areaColor(a);
+    const a0 = UP - span / 2 + i * span + gap, a1 = a0 + span - 2 * gap, mid = (a0 + a1) / 2;
+    const lvl = exactLevel(a), rl = rr(lvl);
+    defs += `<pattern id="dh${a.id}" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(${f(((mid * 180) / Math.PI) + 45)})"><line x1="0" y1="0" x2="0" y2="4.5" stroke="${esc(hue)}" stroke-width="1"/></pattern>`;
+    // sector edges, then the hatched return out to the level with a hard edge and end brackets
+    let sg = ln(r0, R, a0, 'd-edge') + ln(r0, R, a1, 'd-edge');
+    if (lvl > 0.05) {
+      sg += `<path class="d-wash" d="${sector(r0, rl, a0, a1)}"/><path class="d-hatch" d="${sector(r0, rl, a0, a1)}" fill="url(#dh${a.id})"/>`
+        + `<path class="d-front" d="${arc(rl, a0, a1)}"/>` + ln(rl - 5, rl + 5, a0, 'd-bracket') + ln(rl - 5, rl + 5, a1, 'd-bracket');
+    }
+    sectors += `<g style="${cvar(a)}">${sg}</g>`;
+    // the area's band on the bezel
+    band += `<g style="${cvar(a)}"><path class="d-band" d="${sector(Rb + 1.5, Rb + 4.5, a0, a1)}"/></g>`;
+    // bearings (one per tracked value) and their milestones as contacts
     const mets = a.metrics;
-    const k = mets.length, inset = (a1 - a0) * (k > 1 ? 0.08 : 0.5);
-    let spokes = '', dia = '';
+    const k = mets.length, inset = (a1 - a0) * (k > 1 ? 0.1 : 0.5);
+    let cg = '';
     mets.forEach((m, j) => {
       const ang = k === 1 ? mid : a0 + inset + ((a1 - a0 - 2 * inset) * j) / (k - 1);
       const sc = score(m, m.current_value);
-      spokes += `<line class="d-spoke" x1="${f(pol(r0, ang)[0])}" y1="${f(pol(r0, ang)[1])}" x2="${f(pol(Rout, ang)[0])}" y2="${f(pol(Rout, ang)[1])}"/>`;
-      if (sc > 0) spokes += `<line class="d-prog" x1="${f(pol(r0, ang)[0])}" y1="${f(pol(r0, ang)[1])}" x2="${f(pol(rr(sc), ang)[0])}" y2="${f(pol(rr(sc), ang)[1])}"/>`;
-      for (const x2 of metricMilestones(m)) {
-        dia += `<path class="d-ms${x2.achieved_at ? ' done' : ''}" d="${diamond(rr(score(m, x2.target_value)), ang)}"><title>${esc(x2.title)}${x2.achieved_at ? ' · reached' : ''}</title></path>`;
+      cg += ln(r0, R, ang, 'd-bearing');
+      if (sc > 0.2) cg += ln(r0, rr(sc), ang, 'd-prog') + `<circle class="d-head" cx="${f(pol(rr(sc), ang)[0])}" cy="${f(pol(rr(sc), ang)[1])}" r="1.8"/>`;
+      const list = metricMilestones(m);
+      const next = list.find((x) => !x.achieved_at);
+      for (const x2 of list) {
+        const r = rr(score(m, x2.target_value));
+        cg += `<path class="d-ms${x2.achieved_at ? ' done' : x2 === next ? ' next' : ''}" d="${diamond(r, ang, x2.achieved_at ? 3.4 : 3)}"><title>${esc(x2.title)}${x2.achieved_at ? ' · reached' : ''}</title></path>`;
+        if (x2 === next) { const [px, py] = pol(r, ang); cg += `<circle class="d-lock" cx="${f(px)}" cy="${f(py)}" r="5.6"/>`; }
       }
     });
     const loose = S.milestones.filter((m) => m.area_id === a.id && !(m.metric_id && m.target_value != null && mets.some((t) => t.id === m.metric_id)));
     loose.forEach((m, j) => {
-      const r = m.target_level ? rr(m.target_level) : Rout;
+      const r = m.target_level ? rr(m.target_level) : R - 6;
       const ang = m.target_level ? mid : a0 + ((a1 - a0) * (j + 1)) / (loose.length + 1);
-      dia += `<path class="d-ms${m.achieved_at ? ' done' : ''}" d="${diamond(r, ang)}"><title>${esc(m.title)}${m.achieved_at ? ' · reached' : ''}</title></path>`;
+      cg += `<path class="d-ms${m.achieved_at ? ' done' : ''}" d="${diamond(r, ang, 3)}"><title>${esc(m.title)}${m.achieved_at ? ' · reached' : ''}</title></path>`;
     });
-    marks += `<g style="${cvar(a)}">${spokes}${dia}</g>`;
-    const [gx, gy] = pol(Rout + 17, mid);
-    feet += `<g style="${cvar(a)}"><use href="#g-${glyphKey(a) || 'peak'}" class="d-glyph" x="${f(gx - 8)}" y="${f(gy - 8)}" width="16" height="16"/></g>`;
+    contacts += `<g style="${cvar(a)}">${cg}</g>`;
+    const [gx, gy] = pol(Rb + 27, mid);
+    feet += `<g style="${cvar(a)}"><use href="#g-${glyphKey(a) || 'peak'}" class="d-glyph" x="${f(gx - 7.5)}" y="${f(gy - 7.5)}" width="15" height="15"/></g>`;
   });
-  const overall = Number(S.overall_level) || 0;
-  const datum = `<circle class="d-datum" cx="${c}" cy="${c}" r="${f(rr(overall))}"/>`;
-  const hub = `<circle class="d-hub" cx="${c}" cy="${c}" r="${f(r0 - 3)}"/>
-    <text class="d-hub-n" x="${c}" y="${f(c + 2)}" text-anchor="middle">${overall.toFixed(1)}</text>
-    <text class="d-hub-l" x="${c}" y="${f(c + 14)}" text-anchor="middle">overall</text>`;
+
+  // sweep: a phosphor beam with a fading trail
+  let trail = '';
+  const steps = 14, trailSpan = 0.62;
+  for (let k = 0; k < steps; k++) {
+    const b1 = UP - (k * trailSpan) / steps, b0 = b1 - trailSpan / steps - 0.004;
+    trail += `<path d="${sector(r0, R, b0, b1)}" fill-opacity="${(0.13 * (1 - k / steps) ** 1.6).toFixed(3)}"/>`;
+  }
+  const sweep = `<g class="d-sweep" style="transform-origin:${c}px ${c}px">${trail}${ln(r0, R, UP, 'd-beam')}</g>`;
+
+  const overall = Number(S.overall_level) || 0, ro = rr(overall);
+  const datum = `<circle class="d-datum" cx="${c}" cy="${c}" r="${f(ro)}"/>`;
+  // reticle hub
+  let hub = `<circle class="d-hub" cx="${c}" cy="${c}" r="${f(r0)}"/>`;
+  for (let k = 0; k < 4; k++) hub += ln(r0, r0 + 5, UP + (k * Math.PI) / 2, "d-reticle");
+  const hubFont = Math.min(13, r0 * 0.6);
+  hub += `<text class="d-hub-n" x="${c}" y="${f(c + hubFont * 0.36)}" text-anchor="middle" style="font-size:${f(hubFont)}px">${overall.toFixed(1)}</text>`;
+
+  const reached = S.milestones.filter((m) => m.achieved_at).length;
+  const cb = (x, y, dx, dy) => `<path class="d-corner" d="M${x},${y + dy * 12}V${y}H${x + dx * 12}"/>`;
+  const hud = cb(1, 1, 1, 1) + cb(size - 1, 1, -1, 1) + cb(1, size - 1, 1, -1) + cb(size - 1, size - 1, -1, -1)
+    + `<text class="d-hud" x="8" y="20"><tspan class="w">AREAS</tspan><tspan class="n" x="8" dy="14">${String(n).padStart(2, '0')}</tspan></text>`
+    + `<text class="d-hud" x="${size - 8}" y="20" text-anchor="end"><tspan class="w">MILESTONES</tspan><tspan class="n" x="${size - 8}" dy="14">${reached}/${S.milestones.length}</tspan></text>`
+    + `<text class="d-hud" x="8" y="${size - 22}"><tspan class="w">OVERALL</tspan><tspan class="n" x="8" dy="14">${overall.toFixed(1)}</tspan></text>`
+    + `<text class="d-hud" x="${size - 8}" y="${size - 22}" text-anchor="end"><tspan class="w">RANGE</tspan><tspan class="n" x="${size - 8}" dy="14">0–100</tspan></text>`;
+
   host.innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
-    <g class="d-rings">${rings}</g>${slices}${marks}${datum}${hub}${feet}</svg>`;
-  const reachedOf = (a) => { const all = S.milestones.filter((m) => m.area_id === a.id); return [all.filter((m) => m.achieved_at).length, all.length]; };
-  host.setAttribute('aria-label', areas.map((a) => { const [d, t] = reachedOf(a); return `${a.name} level ${exactLevel(a).toFixed(1)}, ${d} of ${t} milestones`; }).join('; ') + `. Overall ${overall.toFixed(1)}.`);
+    <defs>${defs}</defs>${hud}${grid}${bezel}${band}${sectors}${sweep}${contacts}${rangeLbl}${datum}${hub}${feet}</svg>`;
+  const reachedOf = (a) => { const all = S.milestones.filter((m) => m.area_id === a.id); return [all.filter((m) => m.achieved_at), all]; };
+  host.setAttribute('aria-label', areas.map((a) => { const [d, t] = reachedOf(a); return `${a.name} level ${exactLevel(a).toFixed(1)}, ${d.length} of ${t.length} milestones`; }).join('; ') + `. Overall ${overall.toFixed(1)}.`);
   $('#discLegend').innerHTML = areas.map((a) => {
     const [d, t] = reachedOf(a);
-    return `<div class="dl-row" style="${cvar(a)}">${tile(a, 'sm')}<span class="dl-name">${esc(a.name)}</span>
+    const ticks = t.length ? `<div class="dl-ticks" aria-hidden="true">${t.map((m) => `<i${m.achieved_at ? ' class="on"' : ''}></i>`).join('')}</div>` : '<span class="dl-none">No milestones yet</span>';
+    return `<div class="dl-row" style="${cvar(a)}"><span class="dl-name">${glyph(a)}${esc(a.name)}</span>
       <span class="dl-lvl num">${exactLevel(a).toFixed(1)}</span>
-      <span class="dl-ms">${t ? `<span class="num">${d}/${t}</span> milestones` : 'No milestones'}</span>
-      <div class="meter" aria-hidden="true"><i style="width:${t ? (100 * d) / t : 0}%"></i></div></div>`;
+      ${ticks}<span class="dl-ms">${t.length ? `<span class="num">${d.length}/${t.length}</span>` : ''}</span></div>`;
   }).join('');
 }
 
