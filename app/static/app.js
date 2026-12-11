@@ -221,7 +221,8 @@ function render() {
       <div class="name">${esc(a.name)}</div>
       <div class="lvl num">${a.level}<small>Level</small></div>
       <div class="sub">${a.level >= 100 ? 'Max level reached' : `<span class="num">${fmtN(a.into_level)} / ${fmtN(a.level_span)}</span> XP to level ${a.level + 1}`}
-        · ${a.assessed_level != null ? `Assessed <span class="num">${a.assessed_level.toFixed(1)}</span>` : 'Not assessed yet'}</div>
+        · ${a.assessed_level != null ? `Assessed <span class="num">${a.assessed_level.toFixed(1)}</span>` : 'Not assessed yet'}
+        <br>Milestones <span class="num">${fmtN(a.milestone_xp)} / ${fmtN(a.milestone_pool)}</span> · Quests <span class="num">${fmtN(a.quest_xp)} / ${fmtN(a.quest_cap)}</span>${a.quest_xp >= a.quest_cap && a.quest_cap > 0 ? ' (quest XP full)' : ''}</div>
       <div class="meter" role="progressbar" aria-label="${esc(a.name)} progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(a.pct)}"><i style="width:${a.pct}%"></i></div>
     </div>`).join('');
 
@@ -266,7 +267,7 @@ function render() {
       ? `<span class="tile" style="${cvar(a || { color: '#52f674' })}">${icon('i-summit', 'glyph')}</span>`
       : `<span class="tile" style="--c:var(--faint)">${icon('i-lock', 'glyph')}</span>`;
     return `<div class="item quest">${badge}
-      <div class="grow"><div class="title">${esc(m.title)}</div><div class="meta">${tagline(a)}<span>${cond}</span><span><span class="num xp-pos">+${fmtN(m.xp_reward)}</span> XP</span>${m.achieved_at ? `<span>On <span class="num">${when(m.achieved_at)}</span></span>` : ''}</div></div>
+      <div class="grow"><div class="title">${esc(m.title)}</div><div class="meta">${tagline(a)}<span>${cond}</span><span><span class="num xp-pos">+${fmtN(m.xp_value)}</span> XP</span>${m.achieved_at ? `<span>On <span class="num">${when(m.achieved_at)}</span></span>` : ''}</div></div>
       ${m.achieved_at ? `<span class="status">${icon('i-check')}Achieved</span>` : `<button class="btn small good" data-achieve="${m.id}">Mark achieved</button>`}
       <button class="icon-btn danger" data-del-milestone="${m.id}" title="Delete" aria-label="Delete milestone ${esc(m.title)}">${icon('i-x')}</button></div>`;
   }).join('')}</div>` : '<p class="empty-line">No milestones yet.</p>';

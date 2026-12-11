@@ -29,7 +29,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS areas (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, icon TEXT DEFAULT 'peak', color TEXT DEFAULT '#71b5ff',
   description TEXT DEFAULT '', xp INTEGER NOT NULL DEFAULT 0, assessed_level REAL,
-  sort INTEGER DEFAULT 0, created_at TEXT NOT NULL
+  sort INTEGER DEFAULT 0, created_at TEXT NOT NULL,
+  base_xp INTEGER NOT NULL DEFAULT 0, quest_xp INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS metrics (
   id INTEGER PRIMARY KEY, area_id INTEGER NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
@@ -55,7 +56,7 @@ CREATE TABLE IF NOT EXISTS milestones (
   id INTEGER PRIMARY KEY, area_id INTEGER REFERENCES areas(id) ON DELETE CASCADE,
   title TEXT NOT NULL, description TEXT DEFAULT '', target_level INTEGER,
   metric_id INTEGER REFERENCES metrics(id) ON DELETE SET NULL, target_value REAL,
-  xp_reward INTEGER NOT NULL DEFAULT 200, achieved_at TEXT
+  xp_reward INTEGER NOT NULL DEFAULT 200, achieved_at TEXT, weight REAL NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY, area_id INTEGER REFERENCES areas(id) ON DELETE CASCADE,
@@ -79,6 +80,28 @@ def init_db(path: str = None) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(p) as c:
         c.executescript(SCHEMA)
+        migrate(c)
+
+
+def migrate(c) -> None:
+    """Bring older databases up to the 60/40 milestone/quest split (idempotent)."""
+    c.row_factory = sqlite3.Row
+    area_cols = {r[1] for r in c.execute("PRAGMA table_info(areas)")}
+    if "weight" not in {r[1] for r in c.execute("PRAGMA table_info(milestones)")}:
+        c.execute("ALTER TABLE milestones ADD COLUMN weight REAL NOT NULL DEFAULT 1")
+    if "quest_xp" in area_cols:
+        return
+    c.execute("ALTER TABLE areas ADD COLUMN base_xp INTEGER NOT NULL DEFAULT 0")
+    c.execute("ALTER TABLE areas ADD COLUMN quest_xp INTEGER NOT NULL DEFAULT 0")
+    for a in c.execute("SELECT id, xp FROM areas").fetchall():
+        def total(kind):
+            return c.execute("SELECT COALESCE(SUM(xp_delta),0) FROM events WHERE area_id=? AND kind=?",
+                             (a["id"], kind)).fetchone()[0]
+        own = max(0, a["xp"] - max(0, total("milestone")))  # old flat milestone rewards are replaced
+        base = max(0, min(own, total("assessment")))
+        c.execute("UPDATE areas SET base_xp=?, quest_xp=? WHERE id=?",
+                  (base, game.clamp_quest_xp(own - base, base), a["id"]))
+        sync_area(c, a["id"])
 
 
 @contextmanager
@@ -110,7 +133,6 @@ def require_auth(request: Request) -> None:
 
 
 app = FastAPI(title="LifeQuest")
-init_db()
 
 
 class LoginIn(BaseModel):
@@ -136,59 +158,98 @@ def auth_status(request: Request):
 
 
 # ---------------------------------------------------------------- core XP logic
+QUEST_KINDS = ("action", "quest", "quest_fail")
+
+
+def milestone_weights(c, area_id: int) -> tuple[float, float]:
+    r = c.execute("SELECT COALESCE(SUM(CASE WHEN achieved_at IS NOT NULL THEN weight END),0),"
+                  " COALESCE(SUM(weight),0) FROM milestones WHERE area_id=?", (area_id,)).fetchone()
+    return float(r[0]), float(r[1])
+
+
+def sync_area(c, area_id: int) -> int:
+    """Recompute areas.xp from its parts: assessed start + 60% milestone pool + 40% quest pool."""
+    a = c.execute("SELECT base_xp, quest_xp FROM areas WHERE id=?", (area_id,)).fetchone()
+    if not a:
+        return 0
+    done, total = milestone_weights(c, area_id)
+    xp = game.area_xp(a[0], a[1], done, total)
+    c.execute("UPDATE areas SET xp=? WHERE id=?", (xp, area_id))
+    return xp
+
+
+def area_split(c, area: dict) -> dict:
+    """Pool numbers for the UI: how much of each 60/40 pool the area has filled."""
+    done, total = milestone_weights(c, area["id"])
+    p = game.pools(area["base_xp"])
+    return {
+        "base_xp": area["base_xp"],
+        "milestone_xp": game.milestone_xp(area["base_xp"], done, total),
+        "milestone_pool": p["milestone_pool"],
+        "quest_xp": game.clamp_quest_xp(area["quest_xp"], area["base_xp"]),
+        "quest_cap": p["quest_cap"],
+    }
+
+
 def change_xp(c, area_id: Optional[int], delta: int, kind: str, title: str, ref_id=None, note="") -> dict:
-    """Apply an XP change to an area (or spread nothing if area is None), log an event, check milestones."""
+    """Apply an XP change to an area's quest pool (capped at 40%), log an event, check milestones."""
     before = after = None
     if area_id is not None:
-        a = c.execute("SELECT xp FROM areas WHERE id=?", (area_id,)).fetchone()
+        a = c.execute("SELECT xp, base_xp, quest_xp FROM areas WHERE id=?", (area_id,)).fetchone()
         if not a:
             raise HTTPException(404, "Area not found")
         before = a["xp"]
-        after = max(0, before + delta)
-        delta = after - before  # floor at 0 so undo stays consistent
-        c.execute("UPDATE areas SET xp=? WHERE id=?", (after, area_id))
+        q = game.clamp_quest_xp(a["quest_xp"], a["base_xp"])
+        new_q = game.clamp_quest_xp(q + delta, a["base_xp"])
+        delta = new_q - q  # floor at 0 and cap at the quest pool, so undo stays consistent
+        c.execute("UPDATE areas SET quest_xp=? WHERE id=?", (new_q, area_id))
+        after = sync_area(c, area_id)
     cur = c.execute(
         "INSERT INTO events(area_id, kind, ref_id, title, xp_delta, note, created_at) VALUES (?,?,?,?,?,?,?)",
         (area_id, kind, ref_id, title, delta, note, iso()),
     )
     result = {"event_id": cur.lastrowid, "xp_delta": delta}
     if area_id is not None:
+        result["milestones"] = check_milestones(c, area_id)
+        after = c.execute("SELECT xp FROM areas WHERE id=?", (area_id,)).fetchone()[0]
         lb, la = game.level_from_xp(before), game.level_from_xp(after)
         result.update(level_before=lb, level_after=la, level_up=la > lb, level_down=la < lb)
-        result["milestones"] = check_milestones(c, area_id)
     return result
 
 
 def check_milestones(c, area_id: int) -> list[dict]:
-    """Auto-achieve milestones whose target level or metric target is met."""
-    area = c.execute("SELECT xp FROM areas WHERE id=?", (area_id,)).fetchone()
-    lvl = game.level_from_xp(area["xp"])
+    """Auto-achieve milestones whose target level or metric target is met.
+
+    Repeats because a milestone's XP can lift the area past a level milestone."""
     hit = []
-    for m in rows(c.execute("SELECT * FROM milestones WHERE area_id=? AND achieved_at IS NULL", (area_id,))):
-        ok = False
-        if m["target_level"] is not None and lvl >= m["target_level"]:
-            ok = True
-        if m["metric_id"] is not None and m["target_value"] is not None:
-            met = c.execute("SELECT * FROM metrics WHERE id=?", (m["metric_id"],)).fetchone()
-            if met and met["current_value"] is not None:
-                higher_better = met["level100_value"] >= met["level0_value"]
-                v = met["current_value"]
-                ok = ok or (v >= m["target_value"] if higher_better else v <= m["target_value"])
-        if ok:
-            hit.append(achieve_milestone(c, m))
-    return hit
+    while True:
+        lvl = game.level_from_xp(sync_area(c, area_id))
+        new = []
+        for m in rows(c.execute("SELECT * FROM milestones WHERE area_id=? AND achieved_at IS NULL", (area_id,))):
+            ok = False
+            if m["target_level"] is not None and lvl >= m["target_level"]:
+                ok = True
+            if m["metric_id"] is not None and m["target_value"] is not None:
+                met = c.execute("SELECT * FROM metrics WHERE id=?", (m["metric_id"],)).fetchone()
+                if met and met["current_value"] is not None:
+                    higher_better = met["level100_value"] >= met["level0_value"]
+                    v = met["current_value"]
+                    ok = ok or (v >= m["target_value"] if higher_better else v <= m["target_value"])
+            if ok:
+                new.append(achieve_milestone(c, m))
+        if not new:
+            return hit
+        hit += new
 
 
 def achieve_milestone(c, m: dict) -> dict:
+    before = c.execute("SELECT xp FROM areas WHERE id=?", (m["area_id"],)).fetchone() if m["area_id"] else None
     c.execute("UPDATE milestones SET achieved_at=? WHERE id=?", (iso(), m["id"]))
-    reward = m["xp_reward"] if m["area_id"] is not None else 0
+    reward = (sync_area(c, m["area_id"]) - before[0]) if before else 0
     c.execute(
         "INSERT INTO events(area_id, kind, ref_id, title, xp_delta, note, created_at) VALUES (?,?,?,?,?,?,?)",
         (m["area_id"], "milestone", m["id"], f"Milestone: {m['title']}", reward, "", iso()),
     )
-    # Reward XP directly (no recursion into milestone checks, to avoid loops)
-    if reward:
-        c.execute("UPDATE areas SET xp = xp + ? WHERE id=?", (reward, m["area_id"]))
     return {"id": m["id"], "title": m["title"], "xp_reward": reward}
 
 
@@ -230,6 +291,9 @@ def streak(c) -> int:
     return n
 
 
+init_db()  # after sync_area exists, which migrate() needs
+
+
 # ---------------------------------------------------------------- state
 @app.get("/api/state", dependencies=[Depends(require_auth)])
 def state():
@@ -238,6 +302,7 @@ def state():
         metrics = rows(c.execute("SELECT * FROM metrics ORDER BY id"))
         for a in areas:
             a.update(game.progress(a["xp"]))
+            a.update(area_split(c, a))
             a["metrics"] = [m for m in metrics if m["area_id"] == a["id"]]
             last = c.execute("SELECT level, taken_at FROM assessments WHERE area_id=? ORDER BY id DESC LIMIT 1",
                              (a["id"],)).fetchone()
@@ -259,10 +324,28 @@ def state():
             "streak": streak(c),
             "actions": rows(c.execute("SELECT * FROM actions WHERE active=1 ORDER BY area_id, xp DESC")),
             "quests": quests,
-            "milestones": rows(c.execute("SELECT * FROM milestones ORDER BY achieved_at IS NOT NULL, id")),
+            "milestones": milestone_rows(c),
             "events": rows(c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 50")),
-            "xp_curve": {"factor": game.XP_FACTOR, "max_level": game.MAX_LEVEL},
+            "xp_curve": {"factor": game.XP_FACTOR, "max_level": game.MAX_LEVEL,
+                         "milestone_share": game.MILESTONE_SHARE, "quest_share": game.QUEST_SHARE},
         }
+
+
+def milestone_rows(c) -> list[dict]:
+    """Milestones with the XP each one is worth now (its share of its area's 60% pool)."""
+    ms = rows(c.execute("SELECT * FROM milestones ORDER BY achieved_at IS NOT NULL, id"))
+    cache = {}
+    for m in ms:
+        aid = m["area_id"]
+        if aid is None:
+            m["xp_value"] = 0
+            continue
+        if aid not in cache:
+            base = c.execute("SELECT base_xp FROM areas WHERE id=?", (aid,)).fetchone()
+            cache[aid] = (game.pools(base[0] if base else 0)["milestone_pool"], milestone_weights(c, aid)[1])
+        pool, total = cache[aid]
+        m["xp_value"] = int(round(pool * m["weight"] / total)) if total else 0
+    return ms
 
 
 @app.get("/api/history", dependencies=[Depends(require_auth)])
@@ -365,13 +448,24 @@ def take_assessment(body: AssessmentIn):
         c.execute("INSERT INTO assessments(area_id, level, details, taken_at) VALUES (?,?,?,?)",
                   (body.area_id, result["level"], json.dumps(result["breakdown"]), iso()))
         c.execute("UPDATE areas SET assessed_level=? WHERE id=?", (result["level"], body.area_id))
-        area = c.execute("SELECT name, xp FROM areas WHERE id=?", (body.area_id,)).fetchone()
+        area = c.execute("SELECT name, xp, base_xp, quest_xp FROM areas WHERE id=?", (body.area_id,)).fetchone()
         out = {**result, "game_level_before": game.level_from_xp(area["xp"])}
         if body.set_level:
+            # The assessment says where the area really stands: it becomes the new starting point,
+            # quest XP restarts from there and milestones already reached keep their share.
             target = game.xp_for_level(result["level"])
-            ev = change_xp(c, body.area_id, target - area["xp"], "assessment",
-                           f"Assessment: {area['name']} → level {result['level']:.1f}")
-            out.update(ev)
+            base = game.base_for_target(target, *milestone_weights(c, body.area_id))
+            c.execute("UPDATE areas SET base_xp=?, quest_xp=0 WHERE id=?", (base, body.area_id))
+            after = sync_area(c, body.area_id)
+            cur = c.execute(
+                "INSERT INTO events(area_id, kind, ref_id, title, xp_delta, note, created_at) VALUES (?,?,?,?,?,?,?)",
+                (body.area_id, "assessment", None, f"Assessment: {area['name']} → level {result['level']:.1f}",
+                 after - area["xp"], json.dumps({"base_xp": area["base_xp"], "quest_xp": area["quest_xp"]}), iso()))
+            out.update(event_id=cur.lastrowid, xp_delta=after - area["xp"],
+                       milestones=check_milestones(c, body.area_id))
+            la = game.level_from_xp(c.execute("SELECT xp FROM areas WHERE id=?", (body.area_id,)).fetchone()[0])
+            lb = out["game_level_before"]
+            out.update(level_before=lb, level_after=la, level_up=la > lb, level_down=la < lb)
         else:
             out["milestones"] = check_milestones(c, body.area_id)
         return out
@@ -448,11 +542,21 @@ def undo_event(event_id: int):
         e = c.execute("SELECT * FROM events WHERE id=?", (event_id,)).fetchone()
         if not e:
             raise HTTPException(404, "Event not found")
-        if e["area_id"] is not None:
-            c.execute("UPDATE areas SET xp = MAX(0, xp - ?) WHERE id=?", (e["xp_delta"], e["area_id"]))
+        aid = e["area_id"]
         if e["kind"] == "milestone":
             c.execute("UPDATE milestones SET achieved_at=NULL WHERE id=?", (e["ref_id"],))
+        elif aid is not None and e["kind"] == "assessment":
+            try:
+                prev = json.loads(e["note"] or "{}")
+            except ValueError:
+                prev = {}
+            if "base_xp" in prev:
+                c.execute("UPDATE areas SET base_xp=?, quest_xp=? WHERE id=?", (prev["base_xp"], prev["quest_xp"], aid))
+        elif aid is not None:
+            c.execute("UPDATE areas SET quest_xp = MAX(0, quest_xp - ?) WHERE id=?", (e["xp_delta"], aid))
         c.execute("DELETE FROM events WHERE id=?", (event_id,))
+        if aid is not None:
+            sync_area(c, aid)
     return {"ok": True}
 
 
@@ -529,15 +633,19 @@ class MilestoneIn(BaseModel):
     target_level: Optional[int] = Field(None, ge=1, le=100)
     metric_id: Optional[int] = None
     target_value: Optional[float] = None
-    xp_reward: int = 200
+    xp_reward: int = 0  # unused since the 60/40 split; kept so old clients still work
+    weight: float = Field(1, gt=0)
 
 
 @app.post("/api/milestones", dependencies=[Depends(require_auth)])
 def create_milestone(m: MilestoneIn):
     with connect() as c:
         cur = c.execute("INSERT INTO milestones(area_id, title, description, target_level, metric_id, target_value,"
-                        " xp_reward) VALUES (?,?,?,?,?,?,?)",
-                        (m.area_id, m.title, m.description, m.target_level, m.metric_id, m.target_value, m.xp_reward))
+                        " xp_reward, weight) VALUES (?,?,?,?,?,?,?,?)",
+                        (m.area_id, m.title, m.description, m.target_level, m.metric_id, m.target_value, m.xp_reward,
+                         m.weight))
+        if m.area_id:
+            sync_area(c, m.area_id)  # a new milestone shrinks the share of the ones already reached
         hit = check_milestones(c, m.area_id) if m.area_id else []
         return {"id": cur.lastrowid, "achieved_now": hit}
 
@@ -546,15 +654,23 @@ def create_milestone(m: MilestoneIn):
 def update_milestone(mid: int, m: MilestoneIn):
     with connect() as c:
         c.execute("UPDATE milestones SET area_id=?, title=?, description=?, target_level=?, metric_id=?,"
-                  " target_value=?, xp_reward=? WHERE id=?",
-                  (m.area_id, m.title, m.description, m.target_level, m.metric_id, m.target_value, m.xp_reward, mid))
+                  " target_value=?, xp_reward=?, weight=? WHERE id=?",
+                  (m.area_id, m.title, m.description, m.target_level, m.metric_id, m.target_value, m.xp_reward,
+                   m.weight, mid))
+        for (aid,) in c.execute("SELECT id FROM areas").fetchall():
+            sync_area(c, aid)
+        if m.area_id:
+            check_milestones(c, m.area_id)
     return {"ok": True}
 
 
 @app.delete("/api/milestones/{mid}", dependencies=[Depends(require_auth)])
 def delete_milestone(mid: int):
     with connect() as c:
+        row = c.execute("SELECT area_id FROM milestones WHERE id=?", (mid,)).fetchone()
         c.execute("DELETE FROM milestones WHERE id=?", (mid,))
+        if row and row[0] is not None:
+            sync_area(c, row[0])
     return {"ok": True}
 
 
@@ -566,7 +682,10 @@ def manual_achieve(mid: int):
             raise HTTPException(404, "Milestone not found")
         if m["achieved_at"]:
             raise HTTPException(409, "Already achieved")
-        return achieve_milestone(c, dict(m))
+        out = achieve_milestone(c, dict(m))
+        if m["area_id"] is not None:
+            check_milestones(c, m["area_id"])
+        return out
 
 
 # ---------------------------------------------------------------- backup / starter
@@ -592,6 +711,12 @@ async def import_all(request: Request):
                 keys = [k for k in r if k in cols]
                 c.execute(f"INSERT INTO {t}({','.join(keys)}) VALUES ({','.join('?' * len(keys))})",
                           [r[k] for k in keys])
+        for a in data.get("areas", []):
+            if "quest_xp" not in a:  # backup from before the 60/40 split: treat its XP as quest XP
+                c.execute("UPDATE areas SET quest_xp=? WHERE id=?",
+                          (game.clamp_quest_xp(a.get("xp", 0)), a["id"]))
+        for (aid,) in c.execute("SELECT id FROM areas").fetchall():
+            sync_area(c, aid)
     return {"ok": True}
 
 

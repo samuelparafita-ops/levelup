@@ -60,6 +60,16 @@ Consequence: for "earned" stats, reaching level L takes (L/100)² of the level-1
 
 **"+N levels"** (used by level-step stats): new XP = `100 · (L + N)²` where L is the current exact level. Works for fractions (¼ level).
 
+### 3.1 XP split: milestones 60%, quests 40% [Samu, 2026-12-11]
+Quests were filling levels too fast, so the XP from the starting point to level 100 is split in two pools:
+
+- **Milestones give 60%.** Each predetermined milestone is worth an equal share of the pool (a weight can make one count double). Adding a milestone re-splits the pool; undoing one takes its share back.
+- **Quests and logged actions give the other 40%**, and stop there. Penalties come out of this pool.
+- Level 100 needs every milestone plus a full quest pool. With quests only, an area tops out at level 63 (40% of the XP).
+- An assessment sets the starting point; the split applies to the XP left between it and level 100.
+
+Built in v1 (PR after #3). For v2 this replaces "milestones are trophies" (4.4): per-unit rates in 4.1 scale to 400,000 XP (e.g. Books 10 XP per page), and each stat needs a milestone list worth 600,000. How it applies to measured stats, whose level is the measurement, is still open.
+
 ## 4. Stats and numbers
 
 ### 4.1 Earned stats (fixed XP per unit)

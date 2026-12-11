@@ -159,7 +159,7 @@
             </select></label>
           </div>
           <div class="row">
-            <label>Reward XP <input name="xp_reward" type="number" value="50"></label>
+            <label><span>Reward XP <span class="hint">quests fill at most 40% of an area</span></span><input name="xp_reward" type="number" value="50"></label>
             <label>Penalty XP if failed <input name="xp_penalty" type="number" value="0"></label>
             <label><span>Due date <span class="hint">one-off</span></span><input name="due_date" type="date"></label>
           </div>
@@ -184,7 +184,7 @@
             </label>
             <label>Metric target value <input name="target_value" type="number" step="any"></label>
           </div>
-          <label>Reward XP <input name="xp_reward" type="number" value="200"></label>
+          <label><span>Weight <span class="hint">milestones share 60% of the area's XP; weight 2 = double share</span></span><input name="weight" type="number" min="0.1" step="any" value="1"></label>
           <button class="btn primary">Create milestone</button>
         </form>
       </details>

@@ -67,3 +67,43 @@ def assess(metrics: list[dict], values: dict[int, float]) -> dict:
         breakdown.append({"metric_id": m["id"], "name": m.get("name"), "value": v, "score": round(s, 1), "weight": w})
     level = acc / total_w if total_w else 0.0
     return {"level": round(level, 2), "breakdown": breakdown}
+
+
+# ---------------------------------------------------------------- XP split
+# Of the XP an area earns on its way to level 100, predetermined milestones give 60%
+# and quests (plus logged actions) give the other 40%. Quests alone can't pass that 40%.
+MILESTONE_SHARE = 0.6
+QUEST_SHARE = 0.4
+MAX_XP = xp_for_level(MAX_LEVEL)
+
+
+def pools(base_xp: int = 0) -> dict:
+    """Split the XP between the assessed starting point and level 100 into the two pools."""
+    room = max(0, MAX_XP - max(0, int(base_xp)))
+    return {"milestone_pool": int(round(room * MILESTONE_SHARE)), "quest_cap": int(round(room * QUEST_SHARE))}
+
+
+def milestone_xp(base_xp: int, done_weight: float, total_weight: float) -> int:
+    """XP from milestones: each one is worth its weighted share of the milestone pool."""
+    if total_weight <= 0:
+        return 0
+    frac = max(0.0, min(1.0, done_weight / total_weight))
+    return int(round(pools(base_xp)["milestone_pool"] * frac))
+
+
+def clamp_quest_xp(quest_xp: int, base_xp: int = 0) -> int:
+    return max(0, min(int(quest_xp), pools(base_xp)["quest_cap"]))
+
+
+def area_xp(base_xp: int, quest_xp: int, done_weight: float, total_weight: float) -> int:
+    """Total XP of an area = assessed start + milestone share + quest XP (capped)."""
+    total = max(0, int(base_xp)) + milestone_xp(base_xp, done_weight, total_weight) + clamp_quest_xp(quest_xp, base_xp)
+    return min(MAX_XP, total)
+
+
+def base_for_target(target_xp: int, done_weight: float, total_weight: float) -> int:
+    """Starting XP that puts an area at `target_xp` given the milestones already done and no quest XP."""
+    k = MILESTONE_SHARE * (done_weight / total_weight if total_weight > 0 else 0.0)
+    if k >= 1:
+        return 0
+    return max(0, min(MAX_XP, int(round((target_xp - k * MAX_XP) / (1 - k)))))
