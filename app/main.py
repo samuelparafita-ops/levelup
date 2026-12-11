@@ -27,7 +27,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS areas (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, icon TEXT DEFAULT '⭐', color TEXT DEFAULT '#7c5cff',
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, icon TEXT DEFAULT 'peak', color TEXT DEFAULT '#71b5ff',
   description TEXT DEFAULT '', xp INTEGER NOT NULL DEFAULT 0, assessed_level REAL,
   sort INTEGER DEFAULT 0, created_at TEXT NOT NULL
 );
@@ -184,7 +184,7 @@ def achieve_milestone(c, m: dict) -> dict:
     reward = m["xp_reward"] if m["area_id"] is not None else 0
     c.execute(
         "INSERT INTO events(area_id, kind, ref_id, title, xp_delta, note, created_at) VALUES (?,?,?,?,?,?,?)",
-        (m["area_id"], "milestone", m["id"], f"🏆 {m['title']}", reward, "", iso()),
+        (m["area_id"], "milestone", m["id"], f"Milestone: {m['title']}", reward, "", iso()),
     )
     # Reward XP directly (no recursion into milestone checks, to avoid loops)
     if reward:
@@ -277,8 +277,8 @@ def history(days: int = 30):
 # ---------------------------------------------------------------- areas & metrics
 class AreaIn(BaseModel):
     name: str
-    icon: str = "⭐"
-    color: str = "#7c5cff"
+    icon: str = "peak"
+    color: str = "#71b5ff"
     description: str = ""
     sort: int = 0
 
@@ -370,7 +370,7 @@ def take_assessment(body: AssessmentIn):
         if body.set_level:
             target = game.xp_for_level(result["level"])
             ev = change_xp(c, body.area_id, target - area["xp"], "assessment",
-                           f"📋 Assessment: {area['name']} → level {result['level']:.1f}")
+                           f"Assessment: {area['name']} → level {result['level']:.1f}")
             out.update(ev)
         else:
             out["milestones"] = check_milestones(c, body.area_id)
@@ -501,11 +501,11 @@ def _resolve_quest(quest_id: int, success: bool):
         if st["status"] != "open":
             raise HTTPException(409, f"Quest already {st['status']} for this period")
         if success:
-            out = change_xp(c, q["area_id"], q["xp_reward"], "quest", f"⚔️ {q['title']}", q["id"])
+            out = change_xp(c, q["area_id"], q["xp_reward"], "quest", f"Quest: {q['title']}", q["id"])
             if q["recurrence"] == "once":
                 c.execute("UPDATE quests SET active=0 WHERE id=?", (q["id"],))
         else:
-            out = change_xp(c, q["area_id"], -abs(q["xp_penalty"]), "quest_fail", f"💀 Failed: {q['title']}", q["id"])
+            out = change_xp(c, q["area_id"], -abs(q["xp_penalty"]), "quest_fail", f"Quest failed: {q['title']}", q["id"])
             if q["recurrence"] == "once":
                 c.execute("UPDATE quests SET active=0 WHERE id=?", (q["id"],))
         return out
@@ -596,16 +596,16 @@ async def import_all(request: Request):
 
 
 STARTER = [
-    ("Work & Consistency", "🎯", "#f5a524", "Showing up, deep work, finishing what I start",
+    ("Work & Consistency", "focus", "#fcba43", "Showing up, deep work, finishing what I start",
      [("Deep work block (90 min)", 30), ("Hit daily top-3 priorities", 40), ("Planned tomorrow", 10),
       ("Procrastinated 1h+", -25), ("Missed a deadline", -60)]),
-    ("Skills", "🧠", "#3fb4ff", "Learning and practising skills",
+    ("Skills", "spark", "#ba93fb", "Learning and practising skills",
      [("Study/practice 30 min", 20), ("Finished a course module", 50), ("Built/shipped something", 80),
       ("Doom-scrolled 1h+", -20)]),
-    ("Physique", "💪", "#34d399", "Strength, cardio, nutrition, sleep",
+    ("Physique", "strength", "#4ddae9", "Strength, cardio, nutrition, sleep",
      [("Workout", 40), ("Cardio 30 min", 25), ("Hit protein target", 15), ("Slept 7h+", 15),
       ("Junk food binge", -25), ("Slept under 6h", -15), ("Skipped planned workout", -30)]),
-    ("Relationships", "❤️", "#f472b6", "Family, friends, partner, network",
+    ("Relationships", "link", "#f886bb", "Family, friends, partner, network",
      [("Quality time (phone away)", 30), ("Reached out to a friend", 15), ("Helped someone", 20),
       ("Lost temper / was rude", -30), ("Ignored messages for days", -15)]),
 ]
