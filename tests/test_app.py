@@ -178,3 +178,34 @@ def test_password(tmp_path, monkeypatch):
     assert c.post("/api/login", json={"password": "nope"}).status_code == 401
     assert c.post("/api/login", json={"password": "hunter2"}).status_code == 200
     assert c.get("/api/state").status_code == 200
+
+
+def test_restore_deleted_starter_area(client):
+    client.post("/api/starter")
+    areas = client.get("/api/state").json()["areas"]
+    work = next(a for a in areas if a["name"] == "Work & Consistency")
+    client.delete(f"/api/areas/{work['id']}")
+    r = client.post("/api/starter")
+    assert r.status_code == 200 and r.json()["added"] == ["Work & Consistency"]
+    s = client.get("/api/state").json()
+    assert sorted(a["name"] for a in s["areas"]) == sorted(["Work & Consistency", "Skills", "Physique", "Relationships"])
+    new = next(a for a in s["areas"] if a["name"] == "Work & Consistency")
+    assert any(x["area_id"] == new["id"] for x in s["actions"])
+    assert client.post("/api/starter").status_code == 409
+
+
+def test_reset_xp(client):
+    client.post("/api/starter")
+    s = client.get("/api/state").json()
+    a, b = s["areas"][0], s["areas"][1]
+    for area in (a, b):
+        client.post("/api/log", json={"area_id": area["id"], "title": "oops", "xp": 500})
+    assert client.post("/api/reset-xp", json={"area_id": a["id"]}).status_code == 200
+    s = client.get("/api/state").json()
+    xp = {x["id"]: x["xp"] for x in s["areas"]}
+    assert xp[a["id"]] == 0 and xp[b["id"]] == 500
+    client.post("/api/reset-xp", json={})
+    s = client.get("/api/state").json()
+    assert all(x["xp"] == 0 and x["level"] == 0 for x in s["areas"])
+    assert s["events"] == [] and s["xp_today"] == 0
+    assert client.post("/api/reset-xp", json={"area_id": 9999}).status_code == 404
