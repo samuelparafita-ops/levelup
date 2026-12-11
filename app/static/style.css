@@ -539,6 +539,30 @@ fieldset.picker legend { font-size: 13px; font-weight: 500; color: var(--muted);
 #toast.loss { border-color: var(--loss-dim); }
 #toast.loss .ic { color: var(--loss); }
 
+/* ---------------------------------------------------------------- HUD accents (from the radar disc, kept light) */
+/* Corner brackets: panels and tracker cards get L-marks at their corners, a step brighter than the border. */
+.panel, .tracker { position: relative; }
+.panel::before, .tracker::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none; z-index: 1;
+  --b: color-mix(in oklab, var(--faint) 70%, transparent);
+  background:
+    linear-gradient(var(--b), var(--b)) top left / 10px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) top left / 1px 10px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 10px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 1px 10px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 10px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 1px 10px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 10px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 1px 10px no-repeat;
+}
+.tracker::before { --b: color-mix(in oklab, var(--c) 55%, transparent); }
+/* HUD labels: section heads and small labels read as letter-spaced readouts. */
+.sec { font: 600 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.sec::before { content: ""; width: 6px; height: 6px; background: var(--phosphor); flex: none; }
+.vital .v-label { font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.area-row .lvl small, .log-head .lvl-tag { text-transform: uppercase; letter-spacing: .12em; font-size: 10.5px; font-weight: 600; }
+.log-head .lvl-tag .num { letter-spacing: -0.02em; }
+
 /* ---------------------------------------------------------------- phone */
 @media (max-width: 760px) {
   :root { --nav-h: 64px; }

@@ -282,6 +282,9 @@ Tags are 12px pills with a Hairline Strong border; done in phosphor, failed in l
 ### Motion
 Ease `cubic-bezier(.16, 1, .3, 1)` throughout. State transitions on colour, border and background run 180ms; indicators and folds 250ms; the toast 350ms; meters fill over 700ms. When an area's level rises, its peak grows from its previous height to the new one over 900ms, anchored at the base. `prefers-reduced-motion: reduce` collapses every animation and transition to 0.01ms.
 
+### HUD accents (light touch, from the radar disc)
+Panels and tracker cards carry 10px corner brackets, 1px, a step brighter than their border (Text Faint at 70%; a tracker's in its hue at 55%). Section heads (`.sec`) are HUD labels: 600 12px, 0.14em letter-spacing, uppercase, Text Muted, led by a 6px phosphor square. Small labels next to numbers (header vitals, "Level" under area levels and in log heads) are uppercase with 0.12em spacing. Page titles, panel headlines and body copy stay as they are. Nothing more: no scanlines, glows or terminal type.
+
 ## Do's and Don'ts
 
 ### Do:
