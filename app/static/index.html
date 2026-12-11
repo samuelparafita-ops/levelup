@@ -3,105 +3,187 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1020">
+<meta name="theme-color" content="#060d0a">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/host-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <title>LifeQuest</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- interface -->
+    <symbol id="i-range" viewBox="0 0 24 24"><path d="M2 19.5h20"/><path d="M3 19.5 8.5 9l3.2 5.2L15 6.5l6 13"/><path d="M13.2 10.4 15 12l1.4-2"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M12 3.5v17M3.5 12h17"/></symbol>
+    <symbol id="i-quest" viewBox="0 0 24 24"><path d="M12 21.5S5 14.9 5 9.6a7 7 0 0 1 14 0c0 5.3-7 11.9-7 11.9Z"/><path d="m12 6.6 3 3-3 3-3-3Z"/></symbol>
+    <symbol id="i-summit" viewBox="0 0 24 24"><path d="M2.5 20.5h19"/><path d="m4.5 20.5 7.5-13 7.5 13"/><path d="M12 7.5V2.8l4.6 1.8L12 6.4"/><path d="m9.2 12.4 1.3 1 1.5-1.4 1.5 1.4 1.3-1"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="m12 17 4.2-5.6"/><path d="M12 8.5v1.6M6 11l1.2 1M18 11l-1.2 1"/><path d="M3.5 20.5h17"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3.5 7h9.5M19 7h1.5M3.5 17h3M12.5 17h8"/><path d="m16 4.5 2.5 2.5-2.5 2.5-2.5-2.5Z"/><path d="m9.5 14.5 2.5 2.5-2.5 2.5L7 17Z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.5 16.8 9l-1.6.6 3.3 5.4L12 21.5 5.5 15l3.4-5.2 1.6 2.3Z"/><path d="m12 13.5 2 2.5-2 2.5-2-2.5Z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4.5 9.5 9 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5.5 10.5h13v10h-13Z"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2.5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/><path d="m5 19.5 7-7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 10 7 7 7-7"/><path d="m5 4.5 7 7 7-7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v12M7 11l5 5 5-5M4 20.5h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 8.5l5-5 5 5M4 20.5h16"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4.5 4.5 4.5L8.5 20H4v-4.5Z"/><path d="m12.5 7 4.5 4.5"/></symbol>
+    <!-- area glyphs -->
+    <symbol id="g-focus" viewBox="0 0 24 24"><path d="m12 2.5 9.5 9.5-9.5 9.5L2.5 12Z"/><path d="m12 7.5 4.5 4.5-4.5 4.5L7.5 12Z"/><path d="M12 11.2v1.6"/></symbol>
+    <symbol id="g-spark" viewBox="0 0 24 24"><path d="m12 2.5 2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3Z"/><path d="m18.5 3.5.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7L16 6l1.7-.8Z"/></symbol>
+    <symbol id="g-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 2.5 4.5v14c4.5 0 7.5.5 9.5 2 2-1.5 5-2 9.5-2v-14C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5v14"/></symbol>
+    <symbol id="g-strength" viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></symbol>
+    <symbol id="g-pulse" viewBox="0 0 24 24"><path d="M2 12.5h4.5l2.2-6 4.2 11 2.4-5h6.7"/></symbol>
+    <symbol id="g-link" viewBox="0 0 24 24"><path d="m9 6.5 5.5 5.5L9 17.5 3.5 12Z"/><path d="m15 6.5 5.5 5.5-5.5 5.5L9.5 12Z"/></symbol>
+    <symbol id="g-wave" viewBox="0 0 24 24"><path d="M2 17c2.5 0 2.5-2.5 5-2.5s2.5 2.5 5 2.5 2.5-2.5 5-2.5 2.5 2.5 5 2.5"/><path d="M12 3.5c2.2 2.7 2.2 5.8 0 8.5-2.2-2.7-2.2-5.8 0-8.5Z"/><path d="M6 21h12"/></symbol>
+    <symbol id="g-gem" viewBox="0 0 24 24"><path d="M6.5 4h11l4 5.5L12 20.5 2.5 9.5Z"/><path d="M2.5 9.5h19M9 4l3 16.5L15 4"/></symbol>
+    <symbol id="g-sun" viewBox="0 0 24 24"><path d="m12 7.5 4.5 4.5-4.5 4.5L7.5 12Z"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+    <symbol id="g-flame" viewBox="0 0 24 24"><path d="M12 2.5 16.8 9l-1.6.6 3.3 5.4L12 21.5 5.5 15l3.4-5.2 1.6 2.3Z"/><path d="m12 13.5 2 2.5-2 2.5-2-2.5Z"/></symbol>
+    <symbol id="g-drift" viewBox="0 0 24 24"><path d="m4.5 3.5 7.5 7.5 7.5-7.5"/><path d="m7 10 5 5 5-5"/><path d="m9.5 16.5 2.5 2.5 2.5-2.5"/></symbol>
+    <symbol id="g-peak" viewBox="0 0 24 24"><path d="M2.5 20h19"/><path d="M3.5 20 12 4l8.5 16"/><path d="m8 11.5 2 1.5 2-2 2 2 2-1.5"/></symbol>
+    <!-- brand mark -->
+    <symbol id="mark" viewBox="0 0 32 32"><path d="M3 26.5h26"/><path d="M4 26.5 12 11l4.6 7.4L21 9l7 17.5"/><path d="M8.2 18.4h7.2M18.6 15h5"/><path d="M21 9V4.5"/></symbol>
+  </defs>
+</svg>
+
 <div id="login" class="hidden">
-  <form id="loginForm" class="card login">
-    <h1>⚔️ LifeQuest</h1>
-    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+  <svg class="topo" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="currentColor">
+      <path d="M402 300c-18-26 8-58 40-54 34 4 52 38 34 62-20 26-56 22-74-8Z"/>
+      <path d="M380 304c-34-48 14-102 70-94 62 9 92 66 60 108-36 46-98 38-130-14Z"/>
+      <path d="M356 310c-50-70 18-148 98-136 92 14 132 98 86 158-52 66-140 54-184-22Z"/>
+      <path d="M330 318c-66-94 22-196 128-180 120 18 172 130 112 208-68 88-182 72-240-28Z"/>
+      <path d="M302 326c-84-118 30-246 160-224 150 24 214 162 140 258-84 108-228 88-300-34Z"/>
+      <path d="M272 336c-100-142 38-296 194-268 178 30 254 196 166 310-100 128-272 104-360-42Z"/>
+      <path d="M240 346c-116-168 46-346 228-312 208 38 296 230 192 362-116 148-316 120-420-50Z"/>
+      <path d="M206 358c-132-194 52-396 262-356 238 44 336 264 218 414-132 168-362 136-480-58Z"/>
+      <path d="M170 370c-150-220 60-448 298-402 268 50 378 298 244 466-148 188-408 152-542-64Z"/>
+    </g>
+  </svg>
+  <form id="loginForm" class="login">
+    <div class="brand brand-lg"><svg class="mk"><use href="#mark"/></svg><span>LifeQuest</span></div>
+    <label>Password
+      <input type="password" id="pw" autocomplete="current-password" required>
+    </label>
     <button class="btn primary">Enter</button>
-    <p id="loginErr" class="err"></p>
+    <p id="loginErr" class="err" role="alert"></p>
   </form>
 </div>
 
 <div id="app" class="hidden">
-  <header>
-    <div class="hero">
-      <div class="lvl-badge"><span id="ovLevel">0</span><small>LVL</small></div>
-      <div class="hero-info">
-        <div class="hero-title">Overall level</div>
-        <div class="hero-stats">
-          <span>🔥 <b id="streak">0</b> day streak</span>
-          <span>Today <b id="xpToday">0</b> XP</span>
-          <span>Week <b id="xpWeek">0</b> XP</span>
-        </div>
+  <header class="top">
+    <div class="top-row">
+      <div class="brand"><svg class="mk"><use href="#mark"/></svg><span>LifeQuest</span></div>
+      <div class="vitals">
+        <span class="vital" title="Overall level"><span class="v-label">Level</span><b class="num" id="ovLevel">0</b></span>
+        <span class="vital" title="Day streak"><svg class="ic"><use href="#i-flame"/></svg><b class="num" id="streak">0</b><span class="v-label v-word">day streak</span></span>
+        <span class="vital"><span class="v-label">Today</span><b class="num" id="xpToday">0</b></span>
+        <span class="vital hide-sm week"><span class="v-label">Week</span><b class="num" id="xpWeek">0</b></span>
       </div>
     </div>
-    <nav id="tabs">
-      <button data-tab="home" class="active">🏠 Home</button>
-      <button data-tab="log">➕ Log</button>
-      <button data-tab="quests">⚔️ Quests</button>
-      <button data-tab="milestones">🏆 Milestones</button>
-      <button data-tab="assess">📋 Assess</button>
-      <button data-tab="setup">⚙️ Setup</button>
+    <nav id="tabs" aria-label="Sections">
+      <button data-tab="home" class="active"><svg class="ic"><use href="#i-range"/></svg><span>Home</span></button>
+      <button data-tab="log"><svg class="ic"><use href="#i-log"/></svg><span>Log</span></button>
+      <button data-tab="quests"><svg class="ic"><use href="#i-quest"/></svg><span>Quests</span></button>
+      <button data-tab="milestones"><svg class="ic"><use href="#i-summit"/></svg><span>Milestones</span></button>
+      <button data-tab="assess"><svg class="ic"><use href="#i-gauge"/></svg><span>Assess</span></button>
+      <button data-tab="setup"><svg class="ic"><use href="#i-tune"/></svg><span>Setup</span></button>
     </nav>
   </header>
 
   <main>
     <section id="tab-home" class="tab">
-      <div id="emptyState" class="card hidden">
+      <div id="emptyState" class="panel empty hidden">
         <h2>Welcome, adventurer</h2>
         <p>Start by creating the areas of life you want to level up. You can load four starter areas
           (Work &amp; Consistency, Skills, Physique, Relationships) with example XP actions, then add your
           level 0 and level 100 metrics in <b>Setup</b> and take the assessment.</p>
         <button class="btn primary" id="starterBtn">Load starter areas</button>
       </div>
-      <div id="areaCards" class="grid"></div>
-      <h3>Today's quests</h3>
-      <div id="homeQuests"></div>
-      <h3>Recent activity</h3>
-      <ul id="events" class="events"></ul>
+
+      <div id="rangePanel" class="panel range-panel">
+        <div class="panel-head">
+          <h2>Your range</h2>
+          <p class="legend"><span class="datum-key"></span>Overall level <b class="num" id="ovExact">0</b></p>
+        </div>
+        <div id="range" class="range" role="img"></div>
+        <p class="range-note">Each peak is one area. Height is its level, on the way to 100.</p>
+      </div>
+
+      <div id="areaRows" class="area-rows"></div>
+
+      <div class="split">
+        <section>
+          <h3 class="sec">Today's quests</h3>
+          <div id="homeQuests"></div>
+        </section>
+        <section>
+          <h3 class="sec">Recent activity</h3>
+          <ul id="events" class="ledger"></ul>
+          <p id="eventsEmpty" class="empty-line hidden">Nothing logged yet.</p>
+          <button id="eventsMore" class="btn small more hidden"></button>
+        </section>
+      </div>
     </section>
 
     <section id="tab-log" class="tab hidden">
-      <div id="logAreas"></div>
-      <details class="card">
-        <summary>Custom entry</summary>
+      <h2 class="page-title">Log</h2>
+      <div id="logAreas" class="log-areas"></div>
+      <details class="panel fold">
+        <summary><svg class="ic"><use href="#i-log"/></svg>Custom entry</summary>
         <form id="customLog" class="form">
-          <select name="area_id" class="areaSelect" required></select>
-          <input name="title" placeholder="What did you do?" required>
-          <input name="xp" type="number" placeholder="XP (negative for bad)" required>
+          <label>Area <select name="area_id" class="areaSelect" required></select></label>
+          <label>What did you do? <input name="title" required></label>
+          <label><span>XP <span class="hint">negative for bad</span></span><input name="xp" type="number" inputmode="numeric" required></label>
           <button class="btn primary">Log it</button>
         </form>
       </details>
     </section>
 
     <section id="tab-quests" class="tab hidden">
+      <h2 class="page-title">Quests</h2>
       <div id="questList"></div>
-      <details class="card">
-        <summary>New quest</summary>
+      <details class="panel fold">
+        <summary><svg class="ic"><use href="#i-log"/></svg>New quest</summary>
         <form id="questForm" class="form">
-          <input name="title" placeholder="Quest title" required>
-          <input name="description" placeholder="Description (optional)">
-          <select name="area_id" class="areaSelect"></select>
-          <select name="recurrence">
-            <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="once">One-off</option>
-          </select>
-          <label>Reward XP <input name="xp_reward" type="number" value="50"></label>
-          <label>Penalty XP if failed <input name="xp_penalty" type="number" value="0"></label>
-          <label>Due date (one-off) <input name="due_date" type="date"></label>
+          <label>Quest title <input name="title" required></label>
+          <label><span>Description <span class="hint">optional</span></span><input name="description"></label>
+          <div class="row">
+            <label>Area <select name="area_id" class="areaSelect"></select></label>
+            <label>Repeats <select name="recurrence">
+              <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="once">One-off</option>
+            </select></label>
+          </div>
+          <div class="row">
+            <label>Reward XP <input name="xp_reward" type="number" value="50"></label>
+            <label>Penalty XP if failed <input name="xp_penalty" type="number" value="0"></label>
+            <label><span>Due date <span class="hint">one-off</span></span><input name="due_date" type="date"></label>
+          </div>
           <button class="btn primary">Create quest</button>
         </form>
       </details>
     </section>
 
     <section id="tab-milestones" class="tab hidden">
+      <h2 class="page-title">Milestones</h2>
       <div id="milestoneList"></div>
-      <details class="card">
-        <summary>New milestone</summary>
+      <details class="panel fold">
+        <summary><svg class="ic"><use href="#i-log"/></svg>New milestone</summary>
         <form id="milestoneForm" class="form">
-          <input name="title" placeholder="Milestone (e.g. Bench 100 kg)" required>
-          <input name="description" placeholder="Description (optional)">
-          <select name="area_id" class="areaSelect" id="msArea"></select>
-          <label>Unlocks at area level <input name="target_level" type="number" min="1" max="100" placeholder="optional"></label>
-          <label>…or when metric reaches
-            <select name="metric_id" id="msMetric"><option value="">(none)</option></select>
-          </label>
-          <input name="target_value" type="number" step="any" placeholder="metric target value">
+          <label>Milestone <input name="title" placeholder="e.g. Bench 100 kg" required></label>
+          <label><span>Description <span class="hint">optional</span></span><input name="description"></label>
+          <label>Area <select name="area_id" class="areaSelect" id="msArea"></select></label>
+          <div class="row">
+            <label>Unlocks at area level <input name="target_level" type="number" min="1" max="100" placeholder="optional"></label>
+            <label>…or when metric reaches
+              <select name="metric_id" id="msMetric"><option value="">(none)</option></select>
+            </label>
+            <label>Metric target value <input name="target_value" type="number" step="any"></label>
+          </div>
           <label>Reward XP <input name="xp_reward" type="number" value="200"></label>
           <button class="btn primary">Create milestone</button>
         </form>
@@ -109,68 +191,76 @@
     </section>
 
     <section id="tab-assess" class="tab hidden">
-      <p class="muted">Enter your current value for each metric. Each one is scored on the line between your
+      <h2 class="page-title">Assess</h2>
+      <p class="lede">Enter your current value for each metric. Each one is scored on the line between your
         level 0 and level 100 values, and the area level is the weighted average. Your first assessment
         sets your starting level. Later you can either <b>recalibrate</b> (game level jumps to the measured level) or
         just <b>record</b> it to compare against your XP level.</p>
-      <div id="assessForms"></div>
-      <h3>Assessment history</h3>
+      <div id="assessForms" class="stack"></div>
+      <h3 class="sec">Assessment history</h3>
       <div id="assessHistory"></div>
     </section>
 
     <section id="tab-setup" class="tab hidden">
-      <div class="card">
+      <h2 class="page-title">Setup</h2>
+      <div class="panel">
         <h3>Areas</h3>
         <div id="setupAreas"></div>
-        <form id="areaForm" class="form inline">
-          <input name="icon" value="⭐" class="icon-in">
-          <input name="name" placeholder="New area name" required>
-          <input name="color" type="color" value="#7c5cff">
+        <form id="areaForm" class="form">
+          <label>New area name <input name="name" required></label>
+          <fieldset class="picker"><legend>Icon</legend><div class="glyph-pick" data-picker="icon"></div></fieldset>
+          <fieldset class="picker"><legend>Colour</legend><div class="swatch-pick" data-picker="color"></div></fieldset>
           <button class="btn primary">Add area</button>
         </form>
       </div>
-      <div class="card">
-        <h3>Metrics (define level 0 and level 100)</h3>
-        <p class="muted">Example: <i>Bench press 1RM</i>, level 0 = 20 kg, level 100 = 160 kg. If lower is better
+      <div class="panel">
+        <h3>Metrics</h3>
+        <p class="lede">Define level 0 and level 100. Example: <i>Bench press 1RM</i>, level 0 = 20 kg, level 100 = 160 kg. If lower is better
           (body fat %, screen time), just put the bigger number at level 0.</p>
         <div id="setupMetrics"></div>
         <form id="metricForm" class="form">
-          <select name="area_id" class="areaSelect" required></select>
-          <input name="name" placeholder="Metric name" required>
-          <input name="unit" placeholder="Unit (kg, h/week, %, …)">
+          <div class="row">
+            <label>Area <select name="area_id" class="areaSelect" required></select></label>
+            <label>Metric name <input name="name" required></label>
+            <label>Unit <input name="unit" placeholder="kg, h/week, %"></label>
+          </div>
           <div class="row">
             <label>Level 0 value <input name="level0_value" type="number" step="any" required></label>
             <label>Level 100 value <input name="level100_value" type="number" step="any" required></label>
+            <label>Weight <input name="weight" type="number" step="any" value="1" min="0.1"></label>
           </div>
           <div class="row">
-            <input name="level0_label" placeholder="Level 0 description (optional)">
-            <input name="level100_label" placeholder="Level 100 description (optional)">
+            <label><span>Level 0 description <span class="hint">optional</span></span><input name="level0_label"></label>
+            <label><span>Level 100 description <span class="hint">optional</span></span><input name="level100_label"></label>
           </div>
-          <label>Weight <input name="weight" type="number" step="any" value="1" min="0.1"></label>
           <button class="btn primary">Add metric</button>
         </form>
       </div>
-      <div class="card">
+      <div class="panel">
         <h3>XP actions</h3>
         <div id="setupActions"></div>
-        <form id="actionForm" class="form inline">
-          <select name="area_id" class="areaSelect" required></select>
-          <input name="name" placeholder="Action" required>
-          <input name="xp" type="number" placeholder="XP (±)" required class="xp-in">
-          <button class="btn primary">Add</button>
+        <form id="actionForm" class="form">
+          <div class="row">
+            <label>Area <select name="area_id" class="areaSelect" required></select></label>
+            <label class="grow2">Action <input name="name" required></label>
+            <label><span>XP <span class="hint">±</span></span><input name="xp" type="number" required></label>
+          </div>
+          <button class="btn primary">Add action</button>
         </form>
       </div>
-      <div class="card">
+      <div class="panel">
         <h3>Backup</h3>
-        <button class="btn" id="exportBtn">Download backup (JSON)</button>
-        <label class="btn">Restore backup <input type="file" id="importFile" accept="application/json" hidden></label>
-        <p class="muted">Levelling curve: reaching level L needs 10 × L² total XP (level 10 = 1,000 XP,
+        <div class="btn-row">
+          <button class="btn" id="exportBtn"><svg class="ic"><use href="#i-download"/></svg>Download backup (JSON)</button>
+          <label class="btn"><svg class="ic"><use href="#i-upload"/></svg>Restore backup <input type="file" id="importFile" accept="application/json" hidden></label>
+        </div>
+        <p class="lede">Levelling curve: reaching level L needs 10 × L² total XP (level 10 = 1,000 XP,
           level 50 = 25,000 XP, level 100 = 100,000 XP).</p>
       </div>
     </section>
   </main>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
 </body>
 </html>

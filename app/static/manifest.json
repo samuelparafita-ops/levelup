@@ -1,1 +1,1 @@
-{"name":"LifeQuest","short_name":"LifeQuest","start_url":"/","display":"standalone","background_color":"#0f1020","theme_color":"#0f1020","icons":[]}
+{"name":"LifeQuest","short_name":"LifeQuest","start_url":"/","display":"standalone","background_color":"#060d0a","theme_color":"#060d0a","icons":[{"src":"/static/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}

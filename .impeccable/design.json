@@ -1,0 +1,675 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T00:11:33+00:00",
+  "title": "Design System: LifeQuest",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "oklch(14% 0.021 162)",
+        "tonalRamp": [
+          "oklch(15% 0.003 162)",
+          "oklch(26% 0.007 162)",
+          "oklch(38% 0.013 162)",
+          "oklch(49% 0.018 162)",
+          "oklch(61% 0.021 162)",
+          "oklch(72% 0.018 162)",
+          "oklch(84% 0.013 162)",
+          "oklch(95% 0.006 162)"
+        ]
+      },
+      "ground-raised": {
+        "role": "neutral",
+        "displayName": "Ground Raised",
+        "canonical": "oklch(17% 0.021 160)",
+        "tonalRamp": [
+          "oklch(15% 0.003 160)",
+          "oklch(26% 0.007 160)",
+          "oklch(38% 0.014 160)",
+          "oklch(49% 0.018 160)",
+          "oklch(61% 0.021 160)",
+          "oklch(72% 0.018 160)",
+          "oklch(84% 0.013 160)",
+          "oklch(95% 0.006 160)"
+        ]
+      },
+      "ground-high": {
+        "role": "neutral",
+        "displayName": "Ground High",
+        "canonical": "oklch(22% 0.024 162)",
+        "tonalRamp": [
+          "oklch(15% 0.004 162)",
+          "oklch(26% 0.009 162)",
+          "oklch(38% 0.016 162)",
+          "oklch(49% 0.021 162)",
+          "oklch(61% 0.024 162)",
+          "oklch(72% 0.021 162)",
+          "oklch(84% 0.015 162)",
+          "oklch(95% 0.008 162)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(29% 0.030 159)",
+        "tonalRamp": [
+          "oklch(15% 0.005 159)",
+          "oklch(26% 0.011 159)",
+          "oklch(38% 0.020 159)",
+          "oklch(49% 0.027 159)",
+          "oklch(61% 0.030 159)",
+          "oklch(72% 0.026 159)",
+          "oklch(84% 0.019 159)",
+          "oklch(95% 0.009 159)"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "oklch(36% 0.035 160)",
+        "tonalRamp": [
+          "oklch(15% 0.005 160)",
+          "oklch(26% 0.012 160)",
+          "oklch(38% 0.023 160)",
+          "oklch(49% 0.031 160)",
+          "oklch(61% 0.035 160)",
+          "oklch(72% 0.030 160)",
+          "oklch(84% 0.022 160)",
+          "oklch(95% 0.011 160)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "oklch(95% 0.026 151)",
+        "tonalRamp": [
+          "oklch(15% 0.004 151)",
+          "oklch(26% 0.009 151)",
+          "oklch(38% 0.017 151)",
+          "oklch(49% 0.023 151)",
+          "oklch(61% 0.026 151)",
+          "oklch(72% 0.022 151)",
+          "oklch(84% 0.016 151)",
+          "oklch(95% 0.008 151)"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Text Muted",
+        "canonical": "oklch(74% 0.036 155)",
+        "tonalRamp": [
+          "oklch(15% 0.005 155)",
+          "oklch(26% 0.013 155)",
+          "oklch(38% 0.023 155)",
+          "oklch(49% 0.032 155)",
+          "oklch(61% 0.036 155)",
+          "oklch(72% 0.031 155)",
+          "oklch(84% 0.022 155)",
+          "oklch(95% 0.011 155)"
+        ]
+      },
+      "text-faint": {
+        "role": "neutral",
+        "displayName": "Text Faint",
+        "canonical": "oklch(63% 0.032 156)",
+        "tonalRamp": [
+          "oklch(15% 0.005 156)",
+          "oklch(26% 0.011 156)",
+          "oklch(38% 0.021 156)",
+          "oklch(49% 0.028 156)",
+          "oklch(61% 0.032 156)",
+          "oklch(72% 0.027 156)",
+          "oklch(84% 0.020 156)",
+          "oklch(95% 0.010 156)"
+        ]
+      },
+      "phosphor": {
+        "role": "primary",
+        "displayName": "Phosphor",
+        "canonical": "oklch(86% 0.220 147)",
+        "tonalRamp": [
+          "oklch(15% 0.033 147)",
+          "oklch(26% 0.078 147)",
+          "oklch(38% 0.144 147)",
+          "oklch(49% 0.194 147)",
+          "oklch(61% 0.219 147)",
+          "oklch(72% 0.189 147)",
+          "oklch(84% 0.136 147)",
+          "oklch(95% 0.069 147)"
+        ]
+      },
+      "phosphor-bright": {
+        "role": "primary",
+        "displayName": "Phosphor Bright",
+        "canonical": "oklch(89% 0.178 149)",
+        "tonalRamp": [
+          "oklch(15% 0.027 149)",
+          "oklch(26% 0.063 149)",
+          "oklch(38% 0.116 149)",
+          "oklch(49% 0.157 149)",
+          "oklch(61% 0.177 149)",
+          "oklch(72% 0.153 149)",
+          "oklch(84% 0.110 149)",
+          "oklch(95% 0.056 149)"
+        ]
+      },
+      "phosphor-ink": {
+        "role": "primary",
+        "displayName": "Phosphor Ink",
+        "canonical": "oklch(17% 0.033 158)",
+        "tonalRamp": [
+          "oklch(15% 0.005 158)",
+          "oklch(26% 0.012 158)",
+          "oklch(38% 0.022 158)",
+          "oklch(49% 0.029 158)",
+          "oklch(61% 0.033 158)",
+          "oklch(72% 0.028 158)",
+          "oklch(84% 0.020 158)",
+          "oklch(95% 0.010 158)"
+        ]
+      },
+      "phosphor-dim": {
+        "role": "primary",
+        "displayName": "Phosphor Dim",
+        "canonical": "oklch(47% 0.111 150)",
+        "tonalRamp": [
+          "oklch(15% 0.017 150)",
+          "oklch(26% 0.039 150)",
+          "oklch(38% 0.072 150)",
+          "oklch(49% 0.098 150)",
+          "oklch(61% 0.110 150)",
+          "oklch(72% 0.095 150)",
+          "oklch(84% 0.069 150)",
+          "oklch(95% 0.035 150)"
+        ]
+      },
+      "loss": {
+        "role": "secondary",
+        "displayName": "Loss",
+        "canonical": "oklch(71% 0.182 26)",
+        "tonalRamp": [
+          "oklch(15% 0.027 26)",
+          "oklch(26% 0.065 26)",
+          "oklch(38% 0.119 26)",
+          "oklch(49% 0.161 26)",
+          "oklch(61% 0.182 26)",
+          "oklch(72% 0.157 26)",
+          "oklch(84% 0.113 26)",
+          "oklch(95% 0.057 26)"
+        ]
+      },
+      "loss-dim": {
+        "role": "secondary",
+        "displayName": "Loss Dim",
+        "canonical": "oklch(33% 0.088 26)",
+        "tonalRamp": [
+          "oklch(15% 0.013 26)",
+          "oklch(26% 0.031 26)",
+          "oklch(38% 0.057 26)",
+          "oklch(49% 0.078 26)",
+          "oklch(61% 0.088 26)",
+          "oklch(72% 0.075 26)",
+          "oklch(84% 0.055 26)",
+          "oklch(95% 0.028 26)"
+        ]
+      },
+      "area-amber": {
+        "role": "tertiary",
+        "displayName": "Amber",
+        "canonical": "oklch(83% 0.150 78)",
+        "tonalRamp": [
+          "oklch(15% 0.022 78)",
+          "oklch(26% 0.053 78)",
+          "oklch(38% 0.098 78)",
+          "oklch(49% 0.132 78)",
+          "oklch(61% 0.150 78)",
+          "oklch(72% 0.129 78)",
+          "oklch(84% 0.093 78)",
+          "oklch(95% 0.047 78)"
+        ]
+      },
+      "area-cyan": {
+        "role": "tertiary",
+        "displayName": "Cyan",
+        "canonical": "oklch(82% 0.120 205)",
+        "tonalRamp": [
+          "oklch(15% 0.018 205)",
+          "oklch(26% 0.043 205)",
+          "oklch(38% 0.078 205)",
+          "oklch(49% 0.106 205)",
+          "oklch(61% 0.120 205)",
+          "oklch(72% 0.103 205)",
+          "oklch(84% 0.074 205)",
+          "oklch(95% 0.038 205)"
+        ]
+      },
+      "area-violet": {
+        "role": "tertiary",
+        "displayName": "Violet",
+        "canonical": "oklch(74% 0.150 300)",
+        "tonalRamp": [
+          "oklch(15% 0.023 300)",
+          "oklch(26% 0.054 300)",
+          "oklch(38% 0.099 300)",
+          "oklch(49% 0.133 300)",
+          "oklch(61% 0.150 300)",
+          "oklch(72% 0.129 300)",
+          "oklch(84% 0.093 300)",
+          "oklch(95% 0.047 300)"
+        ]
+      },
+      "area-rose": {
+        "role": "tertiary",
+        "displayName": "Rose",
+        "canonical": "oklch(76% 0.150 352)",
+        "tonalRamp": [
+          "oklch(15% 0.023 352)",
+          "oklch(26% 0.053 352)",
+          "oklch(38% 0.098 352)",
+          "oklch(49% 0.133 352)",
+          "oklch(61% 0.150 352)",
+          "oklch(72% 0.129 352)",
+          "oklch(84% 0.093 352)",
+          "oklch(95% 0.047 352)"
+        ]
+      },
+      "area-ice": {
+        "role": "tertiary",
+        "displayName": "Ice",
+        "canonical": "oklch(76% 0.128 252)",
+        "tonalRamp": [
+          "oklch(15% 0.019 252)",
+          "oklch(26% 0.045 252)",
+          "oklch(38% 0.084 252)",
+          "oklch(49% 0.113 252)",
+          "oklch(61% 0.127 252)",
+          "oklch(72% 0.110 252)",
+          "oklch(84% 0.079 252)",
+          "oklch(95% 0.040 252)"
+        ]
+      },
+      "area-chartreuse": {
+        "role": "tertiary",
+        "displayName": "Chartreuse",
+        "canonical": "oklch(88% 0.180 118)",
+        "tonalRamp": [
+          "oklch(15% 0.027 118)",
+          "oklch(26% 0.064 118)",
+          "oklch(38% 0.118 118)",
+          "oklch(49% 0.159 118)",
+          "oklch(61% 0.180 118)",
+          "oklch(72% 0.155 118)",
+          "oklch(84% 0.112 118)",
+          "oklch(95% 0.057 118)"
+        ]
+      },
+      "area-jade": {
+        "role": "tertiary",
+        "displayName": "Jade",
+        "canonical": "oklch(80% 0.131 172)",
+        "tonalRamp": [
+          "oklch(15% 0.020 172)",
+          "oklch(26% 0.046 172)",
+          "oklch(38% 0.086 172)",
+          "oklch(49% 0.116 172)",
+          "oklch(61% 0.130 172)",
+          "oklch(72% 0.112 172)",
+          "oklch(84% 0.081 172)",
+          "oklch(95% 0.041 172)"
+        ]
+      },
+      "area-signal": {
+        "role": "tertiary",
+        "displayName": "Signal",
+        "canonical": "oklch(68% 0.190 26)",
+        "tonalRamp": [
+          "oklch(15% 0.029 26)",
+          "oklch(26% 0.068 26)",
+          "oklch(38% 0.124 26)",
+          "oklch(49% 0.168 26)",
+          "oklch(61% 0.190 26)",
+          "oklch(72% 0.163 26)",
+          "oklch(84% 0.118 26)",
+          "oklch(95% 0.060 26)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "One per tab."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel heads."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heads, area names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels, tabs, meta lines."
+      },
+      "numeral-display": {
+        "displayName": "Numeral display",
+        "purpose": "Area and overall levels."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Inline XP, counts, dates."
+      },
+      "numeral-axis": {
+        "displayName": "Numeral axis",
+        "purpose": "Range axis ticks."
+      }
+    },
+    "legacyRemaps": {
+      "colors": {
+        "#f5a524": "#fcba43",
+        "#3fb4ff": "#ba93fb",
+        "#34d399": "#4ddae9",
+        "#f472b6": "#f886bb",
+        "#7c5cff": "#71b5ff"
+      },
+      "colorFallback": "#71b5ff",
+      "icons": {
+        "🎯": "focus",
+        "🧠": "spark",
+        "💪": "strength",
+        "❤️": "link",
+        "⭐": "peak",
+        "📚": "book",
+        "💰": "gem",
+        "🧘": "wave",
+        "🔥": "flame",
+        "😈": "drift",
+        "🏃": "pulse",
+        "😊": "sun"
+      },
+      "source": "app/static/app.js LEGACY_COLORS, LEGACY_ICONS"
+    },
+    "glyphs": {
+      "stroke": "1.5px round cap and join, no fill, 24px grid",
+      "area": [
+        "focus",
+        "spark",
+        "book",
+        "strength",
+        "pulse",
+        "link",
+        "wave",
+        "gem",
+        "sun",
+        "flame",
+        "drift",
+        "peak"
+      ],
+      "interface": [
+        "range",
+        "log",
+        "quest",
+        "summit",
+        "gauge",
+        "tune",
+        "flame",
+        "undo",
+        "x",
+        "check",
+        "lock",
+        "up",
+        "down",
+        "download",
+        "upload",
+        "edit"
+      ],
+      "mark": "32px grid, 1.6px stroke, phosphor"
+    },
+    "range": {
+      "scaleTops": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60,
+        80,
+        100
+      ],
+      "contourInterval": "top / 10",
+      "peakFill": "oklch(from var(--c) 0.23 0.04 h)",
+      "ridgeStroke": "1.75px area hue",
+      "contourStroke": "1px area hue at 42% opacity",
+      "summitMark": "triangle, ground-raised fill, 1.5px hue stroke",
+      "datum": "1.5px phosphor, dasharray 5 5, at overall level"
+    },
+    "shadows": [
+      {
+        "name": "toast",
+        "value": "0 12px 32px -8px rgb(0 0 0 / .7)",
+        "purpose": "The only floating element."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px color-mix(in oklab, #52f674 22%, transparent)",
+        "purpose": "Input focus ring."
+      }
+    ],
+    "blur": [
+      {
+        "name": "chrome-glass",
+        "value": "saturate(1.4) blur(14px)",
+        "purpose": "Sticky desktop header and phone tab bar."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Every transition and animation."
+      },
+      {
+        "name": "state",
+        "value": "180ms",
+        "purpose": "Colour, border and background changes."
+      },
+      {
+        "name": "indicator",
+        "value": "250ms",
+        "purpose": "Tab underline, fold icon, toast fade."
+      },
+      {
+        "name": "press",
+        "value": "120ms",
+        "purpose": "Button press translate or scale."
+      },
+      {
+        "name": "toast",
+        "value": "350ms",
+        "purpose": "Toast slide-up of 16px."
+      },
+      {
+        "name": "meter",
+        "value": "700ms",
+        "purpose": "Meter fill width."
+      },
+      {
+        "name": "flash",
+        "value": "600ms",
+        "purpose": "Just-logged action highlight."
+      },
+      {
+        "name": "peak-rise",
+        "value": "900ms",
+        "purpose": "Peak scales from previous level to new level, base-anchored."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "All animation and transition under prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tiny",
+        "value": "380px"
+      },
+      {
+        "name": "range-feet-stack",
+        "value": "520px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "container",
+        "value": "1080px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action per view: save, set level, load starters.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Set starting level</button>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;background:transparent;color:var(--text);border:1px solid var(--line-2);border-radius:var(--radius);font:500 14px var(--sans);cursor:pointer;transition:border-color .18s var(--ease),background-color .18s var(--ease),color .18s var(--ease),transform .12s var(--ease)} .ds-btn:hover{border-color:var(--muted);background:var(--ground-3)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--phosphor);outline-offset:2px} .ds-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} .ds-btn-primary{background:var(--phosphor);border-color:var(--phosphor);color:var(--phosphor-ink);font-weight:600} .ds-btn-primary:hover{background:#7dfb97;border-color:#7dfb97}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Default outlined button for every non-primary action.",
+      "html": "<button class=\"ds-btn\">Record only</button>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;background:transparent;color:var(--text);border:1px solid var(--line-2);border-radius:var(--radius);font:500 14px var(--sans);cursor:pointer;transition:border-color .18s var(--ease),background-color .18s var(--ease),color .18s var(--ease),transform .12s var(--ease)} .ds-btn:hover{border-color:var(--muted);background:var(--ground-3)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--phosphor);outline-offset:2px} .ds-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} "
+    },
+    {
+      "name": "Good and Bad Buttons",
+      "kind": "button",
+      "refersTo": "button-good",
+      "description": "Small outlined quest controls: complete in phosphor, fail in loss.",
+      "html": "<div style=\"display:flex;gap:10px\"><button class=\"ds-btn ds-sm ds-good\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m4.5 12.5 5 5 10-11\"/></svg>Done</button><button class=\"ds-btn ds-sm ds-bad\">Failed</button></div>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;background:transparent;color:var(--text);border:1px solid var(--line-2);border-radius:var(--radius);font:500 14px var(--sans);cursor:pointer;transition:border-color .18s var(--ease),background-color .18s var(--ease),color .18s var(--ease),transform .12s var(--ease)} .ds-btn:hover{border-color:var(--muted);background:var(--ground-3)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--phosphor);outline-offset:2px} .ds-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} .ds-sm{min-height:34px;padding:5px 12px;font-size:13px} .ds-good{color:var(--phosphor);border-color:var(--phosphor-dim)} .ds-good:hover{background:color-mix(in oklab,var(--phosphor) 12%,transparent);border-color:var(--phosphor)} .ds-bad{color:var(--loss);border-color:var(--loss-dim)} .ds-bad:hover{background:color-mix(in oklab,var(--loss) 12%,transparent);border-color:var(--loss)}"
+    },
+    {
+      "name": "Action Button",
+      "kind": "button",
+      "refersTo": "action-button",
+      "description": "One-tap XP logging tile on the Log tab.",
+      "html": "<div style=\"display:grid;grid-template-columns:repeat(2,160px);gap:8px\"><button class=\"ds-act ds-pos\">Read 30 minutes<span class=\"ds-xp\"><span class=\"ds-num\">+20</span> XP</span></button><button class=\"ds-act ds-neg\">Doomscrolled<span class=\"ds-xp\"><span class=\"ds-num\">−15</span> XP</span></button></div>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-act{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:72px;text-align:left;padding:11px 12px;background:var(--ground-2);color:var(--text);border:1px solid var(--line-2);border-radius:var(--radius);font:500 14px/1.3 var(--sans);cursor:pointer;transition:border-color .18s var(--ease),background-color .18s var(--ease),transform .12s var(--ease)} .ds-act:active{transform:scale(.98)} .ds-act:focus-visible{outline:2px solid var(--phosphor);outline-offset:2px} .ds-xp{font-size:13px;color:var(--muted)} .ds-num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-stretch:87.5%;font-weight:600;letter-spacing:-.02em} .ds-pos .ds-num{color:var(--phosphor)} .ds-neg .ds-num{color:var(--loss)} .ds-pos:hover{border-color:var(--phosphor-dim);background:color-mix(in oklab,var(--phosphor) 6%,var(--ground))} .ds-neg:hover{border-color:var(--loss-dim);background:color-mix(in oklab,var(--loss) 6%,var(--ground))}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ground well with phosphor focus; number fields in Martian Mono.",
+      "html": "<label class=\"ds-label\">Pages read<input class=\"ds-input ds-n\" type=\"number\" value=\"24\"></label>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--muted);width:240px} .ds-input{min-height:42px;background:var(--ground);color:var(--text);border:1px solid var(--line-2);border-radius:var(--radius);padding:9px 12px;font:400 15px var(--sans);transition:border-color .18s var(--ease),box-shadow .18s var(--ease)} .ds-input:hover{border-color:var(--faint)} .ds-input:focus,.ds-input:focus-visible{outline:none;border-color:var(--phosphor);box-shadow:0 0 0 3px color-mix(in oklab,var(--phosphor) 22%,transparent)} .ds-n{font-family:var(--mono);font-stretch:87.5%;font-size:14px}"
+    },
+    {
+      "name": "Tab Navigation",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Icon tabs with a phosphor indicator; bottom bar on phone.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-tab ds-on\"><svg viewBox=\"0 0 24 24\"><path d=\"M2 19.5h20\"/><path d=\"M3 19.5 8.5 9l3.2 5.2L15 6.5l6 13\"/></svg>Home</button><button class=\"ds-tab\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 3.5v17M3.5 12h17\"/></svg>Log</button><button class=\"ds-tab\"><svg viewBox=\"0 0 24 24\"><path d=\"M3.5 17a8.5 8.5 0 1 1 17 0\"/><path d=\"m12 17 4.2-5.6\"/></svg>Assess</button></nav>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);background:var(--ground)} .ds-tab{position:relative;display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:var(--muted);font:500 14px var(--sans);padding:12px 14px 14px;cursor:pointer;transition:color .18s var(--ease)} .ds-tab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} .ds-tab:hover{color:var(--text)} .ds-tab:focus-visible{outline:2px solid var(--phosphor);outline-offset:2px} .ds-tab::after{content:\"\";position:absolute;left:14px;right:14px;bottom:-1px;height:2px;background:var(--phosphor);transform:scaleX(0);transition:transform .25s var(--ease)} .ds-on{color:var(--text)} .ds-on svg{color:var(--phosphor)} .ds-on::after{transform:scaleX(1)}"
+    },
+    {
+      "name": "Area Row",
+      "kind": "card",
+      "refersTo": "area-tile",
+      "description": "Area tile, name, level numeral and tenth-ticked meter in the area hue.",
+      "html": "<div class=\"ds-row\" style=\"--c:#4ddae9\"><span class=\"ds-tile\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 6.5C10 5 7 4.5 2.5 4.5v14c4.5 0 7.5.5 9.5 2 2-1.5 5-2 9.5-2v-14C17 4.5 14 5 12 6.5Z\"/><path d=\"M12 6.5v14\"/></svg></span><div class=\"ds-name\">Mind</div><div class=\"ds-lvl\">23<small>Level</small></div><div class=\"ds-sub\"><span class=\"ds-n\">212 / 470</span> XP to level 24</div><div class=\"ds-meter\"><i style=\"width:45%\"></i></div></div>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);width:420px} .ds-tile{grid-row:1/span 2;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--radius);color:var(--c);border:1px solid color-mix(in oklab,var(--c) 45%,var(--ground-2))} .ds-tile svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} .ds-name{grid-column:2;align-self:end;font-weight:600;font-size:16px} .ds-lvl{grid-column:3;grid-row:1/span 2;text-align:right;color:var(--c);font:600 30px/1 var(--mono);font-stretch:87.5%;letter-spacing:-.02em} .ds-lvl small{display:block;font:500 11px var(--sans);color:var(--faint);margin-top:4px} .ds-sub{grid-column:2;grid-row:2;font-size:13px;color:var(--muted)} .ds-n{font-family:var(--mono);font-stretch:87.5%;font-size:12px;color:var(--text)} .ds-meter{grid-column:1/-1;grid-row:3;margin-top:14px;position:relative;height:4px;background:var(--ground-3);border-radius:2px;overflow:hidden} .ds-meter>i{position:absolute;inset:0 auto 0 0;background:var(--c);border-radius:2px} .ds-meter::after{content:\"\";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--ground) calc(10% - 1px) 10%)}"
+    },
+    {
+      "name": "The Range",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Signature: areas as contour-banded peaks, height = level, dashed overall datum, trig marks.",
+      "html": "<div class=\"ds-panel\"><svg viewBox=\"0 0 360 200\" class=\"ds-range\"><g class=\"ds-grid\"><line x1=\"34\" x2=\"354\" y1=\"198\" y2=\"198\" class=\"b\"/><line x1=\"34\" x2=\"354\" y1=\"116\" y2=\"116\"/><line x1=\"34\" x2=\"354\" y1=\"34\" y2=\"34\"/><text x=\"26\" y=\"202\">0</text><text x=\"26\" y=\"120\">20</text><text x=\"26\" y=\"38\">40</text></g><g style=\"--c:#fcba43\"><polygon class=\"f\" points=\"34,198 70,150 95,96 114,75 130,86 150,140 175,186 194,198\"/><path class=\"r\" d=\"M34,198L70,150L95,96L114,75L130,86L150,140L175,186L194,198\"/><path class=\"t\" d=\"M114,70.5l4,7h-8z\"/><text class=\"l\" x=\"114\" y=\"63\" text-anchor=\"middle\">30</text></g><g style=\"--c:#4ddae9\"><polygon class=\"f\" points=\"194,198 226,170 252,138 274,128 290,134 310,164 335,192 354,198\"/><path class=\"r\" d=\"M194,198L226,170L252,138L274,128L290,134L310,164L335,192L354,198\"/><path class=\"t\" d=\"M274,123.5l4,7h-8z\"/><text class=\"l\" x=\"274\" y=\"116\" text-anchor=\"middle\">17</text></g><line class=\"d\" x1=\"34\" x2=\"354\" y1=\"102\" y2=\"102\"/></svg></div>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-panel{background:var(--ground-2);border:1px solid var(--line);border-radius:var(--radius);padding:22px;width:400px} .ds-range{display:block;width:100%;height:auto;overflow:visible} .ds-grid line{stroke:var(--line);stroke-width:1} .ds-grid line.b{stroke:var(--line-2)} .ds-grid text{font:11px var(--mono);font-stretch:87.5%;fill:var(--faint);text-anchor:end} .f{fill:oklch(from var(--c) 0.23 0.04 h)} .r{stroke:var(--c);stroke-width:1.75;fill:none;stroke-linejoin:round} .t{fill:var(--ground-2);stroke:var(--c);stroke-width:1.5;stroke-linejoin:round} .l{font:600 17px var(--mono);font-stretch:87.5%;fill:var(--c)} .d{stroke:var(--phosphor);stroke-width:1.5;stroke-dasharray:5 5}"
+    },
+    {
+      "name": "Status Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Pill marking quest state.",
+      "html": "<div style=\"display:flex;gap:8px\"><span class=\"ds-tag ds-done\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m4.5 12.5 5 5 10-11\"/></svg>Done</span><span class=\"ds-tag ds-fail\">Failed</span><span class=\"ds-tag\">Open</span></div>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-tag{font:500 12px var(--sans);padding:3px 9px;border-radius:99px;border:1px solid var(--line-2);color:var(--muted);display:inline-flex;align-items:center;gap:5px} .ds-tag svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} .ds-done{color:var(--phosphor);border-color:var(--phosphor-dim)} .ds-fail{color:var(--loss);border-color:var(--loss-dim)}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Floating confirmation of XP and level changes.",
+      "html": "<div class=\"ds-toast ds-up\"><svg viewBox=\"0 0 24 24\"><path d=\"m5 14 7-7 7 7\"/><path d=\"m5 19.5 7-7 7 7\"/></svg><span>Level up. Now level <span class=\"ds-n\">24</span></span></div>",
+      "css": ":host{--ground:#030c07;--ground-2:#08130d;--ground-3:#0f1d16;--line:#1d2f25;--line-2:#2d4337;--text:#e3f4e6;--muted:#9ab2a1;--faint:#7a8f81;--phosphor:#52f674;--phosphor-ink:#03140a;--phosphor-dim:#1f6b37;--loss:#ff6b63;--loss-dim:#5a1f1c;--radius:4px;--sans:\"Host Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,monospace;--ease:cubic-bezier(.16,1,.3,1);font:400 15px/1.5 var(--sans);color:var(--text)} .ds-toast{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border-radius:var(--radius);background:var(--ground-3);border:1px solid var(--line-2);color:var(--text);font-weight:500;box-shadow:0 12px 32px -8px rgb(0 0 0/.7)} .ds-toast svg{width:18px;height:18px;fill:none;stroke:var(--phosphor);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round} .ds-up{border-color:var(--phosphor)} .ds-n{font-family:var(--mono);font-stretch:87.5%;font-weight:600}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Phosphor Range",
+    "overview": "**Creative North Star: \"The Phosphor Range\"**\n\nSamu's life areas are a mountain range seen through a green phosphor screen. Each area is a summit whose height is its level, from 0 at the valley floor to 100 at the hard real-world target. The whole interface lives on a near-black ground with a green cast, is drawn in crisp one-pixel rules rather than soft cards, and uses phosphor green as the single shell and action colour. Area hues are the only other colour, and they belong to the areas: a peak, its tile, its meter and its level numeral all share one hue.\n\nThe world is cartographic, not theatrical. Contour lines, a dashed datum, triangulation marks at the summits, and every number set in a narrow monospace give it the precision of a survey sheet. It rejects the purple gamer dashboard (tinted cards, gradient badges, emoji icons) and equally rejects the costume hacker terminal (scanlines, glitch type, green-on-black monospace prose). The Matrix reference lives in the colour and the light, never in pastiche.\n\nThe surface is built for a few taps a day on a phone: one glance at the range shows the lowest peak, one tap reaches Log, one tap lands XP.",
+    "keyCharacteristics": [
+      "Near-black green-cast ground in three tonal steps; no shadows except the floating toast.",
+      "Phosphor green carries brand, primary action, focus, selection, positive XP and the overall-level datum.",
+      "Eight area hues, each owned by one area and repeated across every surface that area touches.",
+      "Host Grotesk for words; Martian Mono only for digits.",
+      "One 4px corner, one-pixel hairlines, contour ticks at tenths of the scale.",
+      "An authored 1.5px-stroke faceted glyph set; no emoji, no icon packages."
+    ],
+    "rules": [
+      {
+        "name": "The One Shell Rule",
+        "body": "Phosphor is the only interface accent. Anything that is chrome, action or system state is phosphor (or loss for negatives); it is never an area hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Owned Hue Rule",
+        "body": "An area hue appears only where that area is the subject: its peak, tile border, glyph, meter fill, level numeral and tagline. Area hues never colour chrome, buttons or headings.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal Reservation Rule",
+        "body": "Signal red belongs to drift. Loss red (#ff6b63) marks lost XP; neither stands in for a regular area.",
+        "section": "colors"
+      },
+      {
+        "name": "The Digits Only Rule",
+        "body": "Martian Mono sets digits and numeric signs only. Unit words next to a number (\"XP\", \"day streak\", \"Level\") revert to Host Grotesk via `.unit-word` or plain spans; mono is never used for prose, labels or headings. The single exception is the fallback initial shown in an area tile that has no glyph.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Structure is drawn, not lifted: separate with a 1px Hairline rule or a tonal step. If a surface needs a shadow to be seen, it is in the wrong tone.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep phosphor (#52f674) as the only chrome and action accent, and loss (#ff6b63) as the only negative.",
+      "**Do** pass an area's hue as `--c` and let every part of that area (peak, tile, meter, numeral, tagline) read from it.",
+      "**Do** set every number in Martian Mono with tabular figures at 87.5% width, and every word in Host Grotesk.",
+      "**Do** separate content with 1px Hairline (#1d2f25) rules and tonal steps between Ground, Ground Raised and Ground High.",
+      "**Do** use the 4px corner everywhere except pill tags, circular swatches and 2px meters.",
+      "**Do** draw new icons as 1.5px round-capped strokes on a 24px grid in the faceted vocabulary, added to the inline sprite.",
+      "**Do** mark progress at tenths of the scale, matching the contour interval.",
+      "**Do** honour `prefers-reduced-motion` for any new animation."
+    ],
+    "donts": [
+      "**Don't** use emoji or icon-package glyphs anywhere, including stored area icons.",
+      "**Don't** colour buttons, headings or navigation with an area hue.",
+      "**Don't** introduce soft drop shadows, glows or gradient-tinted cards; the toast is the only shadowed surface.",
+      "**Don't** set prose, labels or headings in Martian Mono, or add scanlines, glitch effects or terminal pastiche.",
+      "**Don't** bring back the purple dashboard palette; legacy colours are remapped, not displayed.",
+      "**Don't** use Signal red for an ordinary area; it is reserved for drift."
+    ]
+  }
+}
