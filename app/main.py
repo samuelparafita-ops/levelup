@@ -746,25 +746,36 @@ STARTER = [
 ]
 
 
+def _norm(name: str) -> str:
+    """Loose name match, so 'Work&Consistency' or 'work and consistency' finds the starter area."""
+    n = name.lower().replace("&", " and ")
+    return "".join(ch for ch in n.replace(" and ", " ") if ch.isalnum())
+
+
 @app.post("/api/starter", dependencies=[Depends(require_auth)])
 def load_starter():
-    """Add any starter area that is missing (matched by name), with its example actions.
+    """Bring back the starter areas and their example XP actions.
 
-    Also restores a starter area deleted by mistake; areas that already exist are left alone."""
+    A missing starter area is re-created. An area that already exists under that name (also one
+    re-created by hand) keeps its XP and gets back any starter action it lacks."""
     with connect() as c:
-        have = {r[0].strip().lower() for r in c.execute("SELECT name FROM areas")}
-        added = []
+        have = {_norm(r["name"]): r["id"] for r in c.execute("SELECT id, name FROM areas ORDER BY id")}
+        added, actions_added = [], 0
         for i, (name, icon, color, desc, acts) in enumerate(STARTER):
-            if name.lower() in have:
-                continue
-            aid = c.execute("INSERT INTO areas(name, icon, color, description, sort, created_at) VALUES (?,?,?,?,?,?)",
-                            (name, icon, color, desc, i, iso())).lastrowid
+            aid = have.get(_norm(name))
+            if aid is None:
+                aid = c.execute("INSERT INTO areas(name, icon, color, description, sort, created_at) VALUES (?,?,?,?,?,?)",
+                                (name, icon, color, desc, i, iso())).lastrowid
+                added.append(name)
+            existing = {r[0].strip().lower() for r in
+                        c.execute("SELECT name FROM actions WHERE area_id=? AND active=1", (aid,))}
             for an, xp in acts:
-                c.execute("INSERT INTO actions(area_id, name, xp) VALUES (?,?,?)", (aid, an, xp))
-            added.append(name)
-        if not added:
-            raise HTTPException(409, "All starter areas already exist")
-    return {"ok": True, "added": added}
+                if an.lower() not in existing:
+                    c.execute("INSERT INTO actions(area_id, name, xp) VALUES (?,?,?)", (aid, an, xp))
+                    actions_added += 1
+        if not added and not actions_added:
+            raise HTTPException(409, "All starter areas and actions already exist")
+    return {"ok": True, "added": added, "actions_added": actions_added}
 
 
 class ResetIn(BaseModel):

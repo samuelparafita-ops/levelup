@@ -376,7 +376,7 @@ document.addEventListener('click', async (ev) => {
     else if (d.resetArea) { if (confirm(`Reset ${areaById(Number(d.resetArea)).name} to 0 XP? Its logged entries are removed.`)) { await api('/reset-xp', { body: { area_id: Number(d.resetArea) } }); toast('XP reset to 0'); await refresh(); } }
     else if (b.id === 'resetAllBtn') { if (confirm('Reset ALL areas to 0 XP? Every logged entry is removed. Areas, actions, quests and milestones stay.')) { await api('/reset-xp', { body: {} }); toast('All XP reset to 0'); await refresh(); } }
     else if (b.id === 'restoreStarterBtn') {
-      const r = await api('/starter', { method: 'POST' }); toast('Restored ' + r.added.map(esc).join(', ')); await refresh();
+      const r = await api('/starter', { method: 'POST' }); toast(r.added.length ? 'Restored ' + r.added.map(esc).join(', ') : `Restored ${r.actions_added} XP actions`); await refresh();
     }
     else if (b.id === 'starterBtn') { await api('/starter', { method: 'POST' }); toast('Starter areas loaded'); await refresh(); }
     else if (b.id === 'exportBtn') {

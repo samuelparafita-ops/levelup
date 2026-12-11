@@ -209,3 +209,17 @@ def test_reset_xp(client):
     assert all(x["xp"] == 0 and x["level"] == 0 for x in s["areas"])
     assert s["events"] == [] and s["xp_today"] == 0
     assert client.post("/api/reset-xp", json={"area_id": 9999}).status_code == 404
+
+
+def test_restore_fills_actions_for_hand_made_area(client):
+    client.post("/api/starter")
+    s = client.get("/api/state").json()
+    work = next(a for a in s["areas"] if a["name"] == "Work & Consistency")
+    client.delete(f"/api/areas/{work['id']}")
+    aid = client.post("/api/areas", json={"name": "Work&Consistency"}).json()["id"]
+    r = client.post("/api/starter").json()
+    assert r["added"] == [] and r["actions_added"] == 5
+    s = client.get("/api/state").json()
+    assert len(s["areas"]) == 4
+    assert len([x for x in s["actions"] if x["area_id"] == aid]) == 5
+    assert client.post("/api/starter").status_code == 409
