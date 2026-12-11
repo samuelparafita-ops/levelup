@@ -30,7 +30,7 @@ def test_pack_seeds_values_and_milestones(client):
     client.post("/api/starter")
     r = client.post("/api/milestones/pack").json()
     assert r["areas_added"] == ["Money"]
-    assert r["metrics_added"] == 14
+    assert r["metrics_added"] == 15
     s = client.get("/api/state").json()
     bench = metric(s, "bench")
     assert bench["current_value"] == 85 and bench["level100_value"] == 150
@@ -144,3 +144,51 @@ def test_old_database_gets_history_columns(tmp_path, monkeypatch):
     s = c.get("/api/state").json()
     squat = metric(s, "squat")
     assert squat["current_value"] == 120 and [h[2] for h in squat["history"]] == [120]
+
+
+def test_daily_checkin_once_per_day_and_streak(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+    client, m = make_client(tmp_path / "c.db", monkeypatch)
+    day = [datetime(2026, 12, 10, 23, 58, tzinfo=m.TZ)]
+    monkeypatch.setattr(m, "now", lambda: day[0])
+    client.post("/api/starter")
+
+    r = client.post("/api/checkin")
+    assert r.status_code == 200 and r.json()["streak"] == 1
+    assert r.json()["xp_delta"] == m.CHECKIN_XP == 45
+    assert client.post("/api/checkin").status_code == 409  # same day
+    s = client.get("/api/state").json()
+    assert s["checkin"]["done_today"] and s["streak"] == 1
+    assert area(s, "Work & Consistency")["id"] == s["checkin"]["area_id"]
+
+    day[0] += timedelta(minutes=3)  # 00:01, a new day: check-in open again, streak kept
+    s = client.get("/api/state").json()
+    assert not s["checkin"]["done_today"] and s["streak"] == 1
+    assert client.post("/api/checkin").json()["streak"] == 2
+    met = metric(client.get("/api/state").json(), "checkin_streak")
+    assert [h[1:] for h in met["history"]][-2:] == [["2026-12-10", 1], ["2026-12-11", 2]]
+
+    day[0] += timedelta(days=2)  # skipped a whole day: streak is gone
+    assert client.get("/api/state").json()["streak"] == 0
+
+
+def test_any_logged_entry_keeps_the_streak(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+    client, m = make_client(tmp_path / "d.db", monkeypatch)
+    day = [datetime(2026, 12, 10, 12, 0, tzinfo=m.TZ)]
+    monkeypatch.setattr(m, "now", lambda: day[0])
+    client.post("/api/starter")
+    s = client.get("/api/state").json()
+    act = next(a for a in s["actions"] if a["xp"] > 0)
+    client.post("/api/log", json={"action_id": act["id"]})
+    day[0] += timedelta(days=1)
+    assert client.get("/api/state").json()["streak"] == 1  # used it yesterday
+
+
+def test_undo_checkin(client):
+    client.post("/api/starter")
+    r = client.post("/api/checkin").json()
+    client.delete(f"/api/events/{r['event_id']}")
+    s = client.get("/api/state").json()
+    assert not s["checkin"]["done_today"]
+    assert client.post("/api/checkin").status_code == 200

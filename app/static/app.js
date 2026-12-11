@@ -250,6 +250,26 @@ function renderRange() {
     <div class="range-feet" style="grid-template-columns:${gutL}px repeat(${n}, minmax(0,1fr)) ${gutR}px"><i></i>${areas.map((a) => `<span style="${cvar(a)}">${glyph(a)}<em>${esc(a.name)}</em></span>`).join('')}<i></i></div>`;
 }
 
+// ---------------------------------------------------------------- daily check-in
+function renderCheckin() {
+  const ci = S.checkin || {};
+  $('#checkinPanel').classList.toggle('hidden', !S.areas.length);
+  const area = areaById(ci.area_id);
+  const target = ci.target || 888;
+  const pct = Math.min(100, (S.streak / target) * 100);
+  $('#ciStreak').textContent = S.streak;
+  $('#ciFill').style.width = pct + '%';
+  $('#checkinTrack').setAttribute('aria-valuenow', S.streak);
+  $('#checkinPanel').classList.toggle('done', !!ci.done_today);
+  const best = ci.best > S.streak ? ` Best <span class="num">${fmtN(ci.best)}</span>.` : '';
+  $('#checkinNote').innerHTML = ci.done_today
+    ? `Checked in today.${best} The next check-in opens at <span class="num">00:00</span>.`
+    : `Check in once a day, before <span class="num">00:00</span>, for <span class="num">+${fmtN(ci.xp)}</span> XP${area ? ` in ${esc(area.name)}` : ''}.${best}`;
+  const b = $('#checkinBtn');
+  b.disabled = !!ci.done_today;
+  $('span', b).textContent = ci.done_today ? 'Checked in' : 'Check in';
+}
+
 // ---------------------------------------------------------------- render
 function render() {
   const overall = Number(S.overall_level) || 0;
@@ -259,6 +279,7 @@ function render() {
   $('#xpToday').textContent = fmtXP(S.xp_today);
   $('#xpWeek').textContent = fmtXP(S.xp_week);
   $('#emptyState').classList.toggle('hidden', S.areas.length > 0);
+  renderCheckin();
 
   // area selects
   const opts = S.areas.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
@@ -703,6 +724,15 @@ document.addEventListener('click', async (ev) => {
     else if (b.id === 'resetAllBtn') { if (confirm('Reset ALL areas to 0 XP? Every logged entry is removed. Areas, actions, quests and milestones stay.')) { await api('/reset-xp', { body: {} }); toast('All XP reset to 0'); await refresh(); } }
     else if (b.id === 'restoreStarterBtn') {
       const r = await api('/starter', { method: 'POST' }); toast(r.added.length ? 'Restored ' + r.added.map(esc).join(', ') : `Restored ${r.actions_added} XP actions`); await refresh();
+    }
+    else if (b.id === 'checkinBtn') {
+      b.disabled = true;
+      const r = await api('/checkin', { method: 'POST' }).catch(() => null);
+      if (r) {
+        if (r.milestones?.length || r.level_up) feedback(r);
+        else toast(`Checked in · day <span class="num">${r.streak}</span> · <span class="num">${fmtXP(r.xp_delta)}</span> XP`, '', 'i-flame');
+      }
+      await refresh();
     }
     else if (b.id === 'starterBtn') {
       await api('/starter', { method: 'POST' });

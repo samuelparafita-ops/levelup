@@ -341,10 +341,28 @@ def quest_status(c, q: dict) -> dict:
     return q
 
 
-def streak(c) -> int:
-    """Consecutive days (ending today or yesterday) with at least one positive action/quest."""
-    days = {r[0][:10] for r in c.execute(
-        "SELECT created_at FROM events WHERE kind IN ('action','quest') AND xp_delta > 0")}
+CHECKIN_KEY = "checkin_streak"
+CHECKIN_TARGET = 888  # consecutive days for level 100 in Consistency (design spec)
+# One check-in a day: 888 of them fill an area's quest/action share (40% of the XP to level 100).
+CHECKIN_XP = int(round(game.MAX_XP * game.QUEST_SHARE / CHECKIN_TARGET))
+
+
+def active_days(c) -> set[str]:
+    """Local days (YYYY-MM-DD, Europe/Madrid, midnight to midnight) with a check-in or anything logged."""
+    days = {r[0][:10] for r in c.execute("SELECT created_at FROM events")}
+    days |= {r[0][:10] for r in c.execute(
+        "SELECT v.created_at FROM metric_values v JOIN metrics m ON m.id=v.metric_id"
+        " WHERE (m.key IS NULL OR m.key != ?) AND v.value != m.level0_value",  # starting values aren't use
+        (CHECKIN_KEY,))}
+    return days
+
+
+def streak(c, days: Optional[set] = None) -> int:
+    """Consecutive days, ending today or yesterday, with a check-in or anything logged.
+
+    Today only counts once something happens; until then yesterday keeps the streak alive.
+    A new day starts at 00:00 local time."""
+    days = active_days(c) if days is None else days
     d = now().date()
     if d.isoformat() not in days:
         d -= timedelta(days=1)
@@ -355,6 +373,55 @@ def streak(c) -> int:
     return n
 
 
+def checked_in_today(c) -> bool:
+    start = iso(now().replace(hour=0, minute=0, second=0, microsecond=0))
+    return c.execute("SELECT 1 FROM events WHERE kind='checkin' AND created_at>=?", (start,)).fetchone() is not None
+
+
+def checkin_metric(c, create: bool = True):
+    met = c.execute("SELECT * FROM metrics WHERE key=?", (CHECKIN_KEY,)).fetchone()
+    if met is None and create and c.execute("SELECT 1 FROM areas").fetchone():
+        seed_pack(c, keys={CHECKIN_KEY})
+        met = c.execute("SELECT * FROM metrics WHERE key=?", (CHECKIN_KEY,)).fetchone()
+    return met
+
+
+def record_streak_value(c) -> None:
+    """Today's point on the check-in streak graph is the streak length now."""
+    met = checkin_metric(c, create=False)
+    if not met:
+        return
+    n = streak(c)
+    if n > 0:
+        put_value(c, met["id"], today_str(), n)
+    else:
+        c.execute("DELETE FROM metric_values WHERE metric_id=? AND day=?", (met["id"], today_str()))
+        refresh_current(c, met["id"])
+    recheck_metric(c, met["id"])
+
+
+def checkin_info(c) -> dict:
+    met = checkin_metric(c, create=False)
+    best = metric_best(c, met) if met else None
+    return {"done_today": checked_in_today(c), "xp": CHECKIN_XP, "target": CHECKIN_TARGET,
+            "best": int(best or 0), "area_id": met["area_id"] if met else None}
+
+
+@app.post("/api/checkin", dependencies=[Depends(require_auth)])
+def daily_checkin():
+    """Once per local day (resets at 00:00): Consistency XP and a point on the streak graph."""
+    with connect() as c:
+        if checked_in_today(c):
+            raise HTTPException(409, "Already checked in today. The next check-in opens at 00:00.")
+        met = checkin_metric(c)
+        if not met:
+            raise HTTPException(400, "Create an area first, then check in.")
+        out = change_xp(c, met["area_id"], CHECKIN_XP, "checkin", "Daily check-in", ref_id=met["id"])
+        record_streak_value(c)
+        hit = check_milestones(c, met["area_id"])
+        out["milestones"] = (out.get("milestones") or []) + hit
+        out["streak"] = streak(c)
+        return out
 
 
 # ---------------------------------------------------------------- state
@@ -391,6 +458,7 @@ def state():
             "xp_today": xp_today,
             "xp_week": xp_week,
             "streak": streak(c),
+            "checkin": checkin_info(c),
             "actions": rows(c.execute("SELECT * FROM actions WHERE active=1 ORDER BY area_id, xp DESC")),
             "quests": quests,
             "milestones": milestone_rows(c),
@@ -705,6 +773,8 @@ def undo_event(event_id: int):
         elif aid is not None:
             c.execute("UPDATE areas SET quest_xp = MAX(0, quest_xp - ?) WHERE id=?", (e["xp_delta"], aid))
         c.execute("DELETE FROM events WHERE id=?", (event_id,))
+        if e["kind"] == "checkin" and e["created_at"][:10] == today_str():
+            record_streak_value(c)
         if aid is not None:
             sync_area(c, aid)
     return {"ok": True}
@@ -949,6 +1019,7 @@ PACK_AREAS = {
     "physique": ("Physique", "strength", "#4ddae9", ("physique", "body", "strength", "gym", "fitness")),
     "money": ("Money", "gem", "#4fd9b4", ("money", "business", "finance", "wealth", "income")),
     "skills": ("Skills", "spark", "#ba93fb", ("skill", "mind", "learn")),
+    "consistency": ("Consistency", "flame", "#fcba43", ("consist", "discipline")),
 }
 PALETTE = ["#fcba43", "#4ddae9", "#ba93fb", "#f886bb", "#71b5ff", "#cee747", "#4fd9b4"]
 #   key, area, name, unit, level 0, level 100, kind, fmt, step, name aliases, milestone targets
@@ -970,6 +1041,8 @@ PACK = [
     ("deals", "money", "Deals closed", "", 0, 5, "count", "", 1, ("deal",), [1, 2, 3, 4, 5]),
     ("pages", "skills", "Pages read", "pages", 0, 40000, "count", "", 20, ("page", "book", "read"),
      [4000, 10000, 20000, 40000]),
+    (CHECKIN_KEY, "consistency", "Check-in streak", "days", 0, 888, "measure", "", 1, ("checkin", "streak"),
+     [7, 30, 100, 365, 888]),
 ]
 
 
@@ -991,19 +1064,22 @@ def pack_title(key: str, name: str, unit: str, target: float) -> str:
         return "First deal closed" if target == 1 else f"{target:.0f} deals closed"
     if key == "pages":
         return f"{target / 400:,.0f} books read ({target:,.0f} pages)"
+    if key == CHECKIN_KEY:
+        return f"{target:,.0f}-day check-in streak"
     if key == "body_weight":
         return f"Body weight {target:g} kg"
     return f"{base} {target:g}{'' if unit == '%' else ' '}{unit}"
 
 
-def seed_pack(c) -> dict:
+def seed_pack(c, keys: Optional[set] = None) -> dict:
     """Add the tracked values and milestones that are missing. Never changes what is already there,
     except that a matching hand-made metric gets the pack's step and format."""
     c.row_factory = sqlite3.Row
     areas = rows(c.execute("SELECT id, name, color FROM areas ORDER BY sort, id"))
     out = {"areas_added": [], "metrics_added": 0, "milestones_added": 0}
     area_ids: dict[str, int] = {}
-    for akey in dict.fromkeys(p[1] for p in PACK):
+    pack = [p for p in PACK if keys is None or p[0] in keys]
+    for akey in dict.fromkeys(p[1] for p in pack):
         name, glyph, color, hints = PACK_AREAS[akey]
         hit = next((a for a in areas if any(h in _norm(a["name"]) for h in hints)), None)
         if hit:
@@ -1017,7 +1093,7 @@ def seed_pack(c) -> dict:
         areas.append({"id": aid, "name": name, "color": color})
         area_ids[akey] = aid
         out["areas_added"].append(name)
-    for key, akey, name, unit, l0, l100, kind, fmt, step, aliases, targets in PACK:
+    for key, akey, name, unit, l0, l100, kind, fmt, step, aliases, targets in pack:
         aid = area_ids[akey]
         mets = rows(c.execute("SELECT * FROM metrics WHERE area_id=?", (aid,)))
         met = next((m for m in mets if m["key"] == key), None) or next(
@@ -1052,16 +1128,19 @@ def seed_pack(c) -> dict:
 
 
 PACK_FLAG = "milestone_pack_v1"
+CHECKIN_FLAG = "checkin_streak_v1"
 
 
 def auto_seed_pack(c) -> None:
     """Once per database: give an app that already has areas the milestone pack on startup."""
-    if c.execute("SELECT 1 FROM flags WHERE name=?", (PACK_FLAG,)).fetchone():
-        return
     if not c.execute("SELECT 1 FROM areas").fetchone():
         return  # fresh install: the pack comes with the starter areas or the Milestones button
-    seed_pack(c)
-    c.execute("INSERT INTO flags(name, set_at) VALUES (?,?)", (PACK_FLAG, iso()))
+    if not c.execute("SELECT 1 FROM flags WHERE name=?", (PACK_FLAG,)).fetchone():
+        seed_pack(c)
+        c.execute("INSERT INTO flags(name, set_at) VALUES (?,?)", (PACK_FLAG, iso()))
+    if not c.execute("SELECT 1 FROM flags WHERE name=?", (CHECKIN_FLAG,)).fetchone():
+        seed_pack(c, keys={CHECKIN_KEY})  # the check-in streak came after the first pack
+        c.execute("INSERT INTO flags(name, set_at) VALUES (?,?)", (CHECKIN_FLAG, iso()))
 
 
 @app.post("/api/milestones/pack", dependencies=[Depends(require_auth)])
