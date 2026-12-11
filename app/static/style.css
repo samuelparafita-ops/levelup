@@ -157,6 +157,21 @@ h3 { font-size: 16px; }
 .stack > * + * { margin-top: 16px; }
 .tab > details.fold { margin-top: 20px; }
 
+/* ---------------------------------------------------------------- daily check-in */
+.checkin-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) auto; align-items: center; gap: 22px; padding: 16px 20px; }
+.checkin-panel h2 { margin: 0; }
+.ci-note { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.ci-read { display: flex; align-items: baseline; gap: 4px; color: var(--muted); font-size: 13px; margin-bottom: 7px; }
+.ci-read b { color: var(--phosphor); font-size: 22px; font-weight: 600; line-height: 1; margin-right: 2px; }
+.ci-track .meter i { background: var(--phosphor); }
+.ci-btn { min-width: 132px; justify-content: center; }
+.checkin-panel.done { border-color: var(--phosphor-dim); }
+.checkin-panel.done .ci-btn:disabled { opacity: 1; background: transparent; color: var(--phosphor); border-color: var(--phosphor-dim); cursor: default; }
+@media (max-width: 640px) {
+  .checkin-panel { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; }
+  .ci-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
 /* ---------------------------------------------------------------- range */
 .range-panel { padding: 22px 22px 16px; }
 .legend { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
